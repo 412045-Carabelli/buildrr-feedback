@@ -185,6 +185,48 @@
         </p-tabs>
       </div>
     </div>
+
+    <!-- Comentarios: lista plana (sin hilos/respuestas), más viejo primero. -->
+    <div class="bg-white border border-gray-200 rounded-lg p-6">
+      <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-4 flex items-center gap-2">
+        <i class="pi pi-comments"></i>
+        Comentarios
+        @if (comentarios.length > 0) {
+          <span class="text-xs text-gray-400 normal-case">({{ comentarios.length }})</span>
+        }
+      </h2>
+
+      @if (comentarios.length === 0) {
+        <p class="text-sm text-gray-400 mb-4">Sin comentarios todavía.</p>
+      } @else {
+        <ul class="flex flex-col gap-3 mb-6">
+          @for (comentario of comentarios; track comentario.id) {
+            <li class="border border-gray-100 rounded-md px-4 py-3">
+              <div class="flex items-center gap-2 text-xs text-gray-400 mb-2">
+                <i class="pi pi-user"></i>
+                <span class="font-semibold text-gray-600">{{ comentario.creadoPor }}</span>
+                <span>·</span>
+                <span>{{ comentario.creadoEn | date: 'dd/MM/yy HH:mm' }}</span>
+              </div>
+              <!-- Mismo truco que la nota del historial: ql-editor para el formato,
+                   padding 0 inline porque quill.snow.css pisa el p-0 de Tailwind. -->
+              <div class="ql-editor text-sm text-gray-700" style="padding: 0" [innerHTML]="comentario.contenido"></div>
+            </li>
+          }
+        </ul>
+      }
+
+      <p-editor [(ngModel)]="nuevoComentario" [style]="{ height: '140px' }" placeholder="Escribí un comentario..."></p-editor>
+      <div class="flex justify-end mt-3">
+        <p-button
+          label="Comentar"
+          icon="pi pi-send"
+          [disabled]="comentarioVacio"
+          [loading]="enviandoComentario"
+          (onClick)="enviarComentario()">
+        </p-button>
+      </div>
+    </div>
   } @else if (cargando) {
     <p class="text-gray-400">Cargando...</p>
   }

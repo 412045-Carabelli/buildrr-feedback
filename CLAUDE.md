@@ -90,8 +90,9 @@ navegador. Ver [docs/02-modelo-datos.md](docs/02-modelo-datos.md).
 
 - No armar API gateway ni service discovery propio (ver docs/00-arquitectura.md).
 - No agregar roles/permisos más allá de admin vs. cliente implícito en el JWT.
-- No agregar notificaciones automáticas, chat/hilos de comentarios, ni
-  facturación/contratos — fuera de alcance (docs/01-alcance.md).
+- No agregar notificaciones automáticas, hilos/respuestas de comentarios (los
+  comentarios son una lista plana), ni facturación/contratos — fuera de
+  alcance (docs/01-alcance.md).
 - No usar librerías de generación de PDF si en algún momento hace falta un
   resumen imprimible — HTML con `@media print`, mismo criterio que FrezCo.
 

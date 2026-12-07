@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   CambiarEstadoRequest,
+  ComentarioRequest,
+  ComentarioResponse,
   EditarTicketRequest,
   EstadisticasTicketResponse,
   EstadoTicket,
@@ -63,5 +65,13 @@ export class TicketsService {
 
   historial(id: number): Observable<HistorialEstadoResponse[]> {
     return this.http.get<HistorialEstadoResponse[]>(`${this.apiUrl}/${id}/historial`);
+  }
+
+  comentarios(id: number): Observable<ComentarioResponse[]> {
+    return this.http.get<ComentarioResponse[]>(`${this.apiUrl}/${id}/comentarios`);
+  }
+
+  comentar(id: number, payload: ComentarioRequest): Observable<ComentarioResponse> {
+    return this.http.post<ComentarioResponse>(`${this.apiUrl}/${id}/comentarios`, payload);
   }
 }

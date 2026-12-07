@@ -1,6 +1,8 @@
 package ar.buildrr.feedback.ticket;
 
 import ar.buildrr.feedback.ticket.dto.CambiarEstadoRequest;
+import ar.buildrr.feedback.ticket.dto.ComentarioRequest;
+import ar.buildrr.feedback.ticket.dto.ComentarioResponse;
 import ar.buildrr.feedback.ticket.dto.EditarTicketRequest;
 import ar.buildrr.feedback.ticket.dto.EstadisticasTicketResponse;
 import ar.buildrr.feedback.ticket.dto.HistorialEstadoResponse;
@@ -25,6 +27,12 @@ public interface TicketService {
   TicketResponse editar(Long id, EditarTicketRequest request, String editor);
 
   List<HistorialEstadoResponse> historial(Long id);
+
+  /** Comentarios del ticket, más viejo primero. Requiere acceso al producto del ticket. */
+  List<ComentarioResponse> comentarios(Long id, String username);
+
+  /** Cualquiera con acceso al producto del ticket puede comentar (cliente o admin). */
+  ComentarioResponse comentar(Long id, ComentarioRequest request, String username);
 
   /**
    * @param filtroProducto opcional — la app seleccionada en el navbar. Sin filtro, todas las que el usuario puede ver.

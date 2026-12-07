@@ -29,8 +29,9 @@
 
 - Contratos formales, tipos de hora, tarifas, facturación.
 - Notificaciones automáticas (email/push) al cambiar de estado.
-- Comentarios tipo hilo/chat dentro del ticket — solo una nota del admin por
-  cambio de estado relevante.
+- Hilos/respuestas o chat en tiempo real dentro del ticket — hay una lista
+  plana de comentarios (tabla `comentario`, texto enriquecido), sin respuestas
+  anidadas, edición, menciones ni notificaciones.
 - Roles genéricos/configurables desde una UI — el control de acceso es
   `usuario_aplicacion` (CLIENTE/ADMIN por producto, ver
   [02-modelo-datos.md](02-modelo-datos.md)), seedeado a mano por migración.

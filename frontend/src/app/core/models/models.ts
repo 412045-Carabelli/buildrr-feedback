@@ -65,6 +65,18 @@ export interface HistorialEstadoResponse {
   cambiadoEn: string;
 }
 
+export interface ComentarioRequest {
+  /** HTML del editor (texto enriquecido). */
+  contenido: string;
+}
+
+export interface ComentarioResponse {
+  id: number;
+  contenido: string;
+  creadoPor: string;
+  creadoEn: string;
+}
+
 export interface TicketResponse {
   id: number;
   tipo: TipoTicket;

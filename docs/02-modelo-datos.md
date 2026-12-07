@@ -117,6 +117,23 @@ query directo, sin tabla de saldos denormalizada (mismo criterio que FrezCo).
 | cambiado_por | NVARCHAR(100) | |
 | cambiado_en | DATETIME2 | |
 
+## comentario
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | BIGINT IDENTITY PK | |
+| ticket_id | BIGINT FK → ticket | |
+| contenido | NVARCHAR(MAX) | HTML del editor (Quill), mismo formato que `ticket.descripcion` |
+| creado_por | NVARCHAR(100) | |
+| creado_en | DATETIME2 | fecha y hora del comentario |
+
+Lista plana, sin hilos ni edición. Cualquiera con acceso al producto del ticket
+(cliente o admin) puede leer y comentar.
+
+- `GET /api/tickets/{id}/comentarios` — más viejo primero.
+- `POST /api/tickets/{id}/comentarios` — body `{ "contenido": "<p>...</p>" }`;
+  rechaza contenido vacío (incluido el `<p><br></p>` que deja el editor).
+
 Sin tabla de usuarios propia: `creado_por`, `cargado_por`, `cambiado_por` guardan
 el username tal cual viene en el claim del JWT de `auth-service` (ver
 [00-arquitectura.md](00-arquitectura.md)).

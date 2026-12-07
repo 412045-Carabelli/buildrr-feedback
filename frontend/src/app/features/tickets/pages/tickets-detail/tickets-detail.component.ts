@@ -17,7 +17,7 @@ import { TicketsService } from '../../../../services/tickets/tickets.service';
 import { AdjuntosService } from '../../../../services/adjuntos/adjuntos.service';
 import { AplicacionSeleccionadaService } from '../../../../services/aplicaciones/aplicacion-seleccionada.service';
 import { AuthService } from '../../../../services/auth/auth.service';
-import { AdjuntoResponse, EstadoTicket, HistorialEstadoResponse, TicketResponse } from '../../../../core/models/models';
+import { AdjuntoResponse, ComentarioResponse, EstadoTicket, HistorialEstadoResponse, TicketResponse } from '../../../../core/models/models';
 import { NOMBRE_ESTADO } from '../../../../core/constants/estado-labels';
 import { NOMBRE_PRODUCTO } from '../../../../core/constants/producto-labels';
 import { LayoutHeaderComponent } from '../../../../shared/layout-header/layout-header.component';
@@ -86,6 +86,9 @@ export class TicketsDetailComponent implements OnInit {
   ticket: TicketResponse | null = null;
   adjuntos: AdjuntoResponse[] = [];
   historial: HistorialEstadoResponse[] = [];
+  comentarios: ComentarioResponse[] = [];
+  nuevoComentario = '';
+  enviandoComentario = false;
   cargando = false;
   cambiandoEstado = false;
 
@@ -156,6 +159,32 @@ export class TicketsDetailComponent implements OnInit {
     });
     this.ticketsService.historial(id).subscribe({
       next: (data) => (this.historial = data)
+    });
+    this.ticketsService.comentarios(id).subscribe({
+      next: (data) => (this.comentarios = data)
+    });
+  }
+
+  /** Quill deja "<p><br></p>" cuando está vacío — se mira el texto sin tags. */
+  get comentarioVacio(): boolean {
+    return (this.nuevoComentario || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length === 0;
+  }
+
+  enviarComentario(): void {
+    if (!this.ticket || this.comentarioVacio || this.enviandoComentario) return;
+
+    this.enviandoComentario = true;
+    this.ticketsService.comentar(this.ticket.id, { contenido: this.nuevoComentario }).subscribe({
+      next: (comentario) => {
+        this.comentarios = [...this.comentarios, comentario];
+        this.nuevoComentario = '';
+        this.enviandoComentario = false;
+      },
+      error: (err) => {
+        this.enviandoComentario = false;
+        const detalle = err?.error?.message ?? 'No se pudo guardar el comentario';
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: detalle });
+      }
     });
   }
 

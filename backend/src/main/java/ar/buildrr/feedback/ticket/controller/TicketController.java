@@ -3,6 +3,8 @@ package ar.buildrr.feedback.ticket.controller;
 import ar.buildrr.feedback.auth.AuthenticatedUser;
 import ar.buildrr.feedback.ticket.TicketService;
 import ar.buildrr.feedback.ticket.dto.CambiarEstadoRequest;
+import ar.buildrr.feedback.ticket.dto.ComentarioRequest;
+import ar.buildrr.feedback.ticket.dto.ComentarioResponse;
 import ar.buildrr.feedback.ticket.dto.EditarTicketRequest;
 import ar.buildrr.feedback.ticket.dto.EstadisticasTicketResponse;
 import ar.buildrr.feedback.ticket.dto.HistorialEstadoResponse;
@@ -81,5 +83,20 @@ public class TicketController {
   @GetMapping("/{id}/historial")
   public ResponseEntity<List<HistorialEstadoResponse>> historial(@PathVariable Long id) {
     return ResponseEntity.ok(service.historial(id));
+  }
+
+  @GetMapping("/{id}/comentarios")
+  public ResponseEntity<List<ComentarioResponse>> comentarios(
+      @PathVariable Long id,
+      @AuthenticationPrincipal AuthenticatedUser usuario) {
+    return ResponseEntity.ok(service.comentarios(id, usuario.username()));
+  }
+
+  @PostMapping("/{id}/comentarios")
+  public ResponseEntity<ComentarioResponse> comentar(
+      @PathVariable Long id,
+      @Valid @RequestBody ComentarioRequest request,
+      @AuthenticationPrincipal AuthenticatedUser usuario) {
+    return ResponseEntity.ok(service.comentar(id, request, usuario.username()));
   }
 }

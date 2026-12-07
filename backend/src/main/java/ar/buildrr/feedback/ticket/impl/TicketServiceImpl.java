@@ -2,11 +2,14 @@ package ar.buildrr.feedback.ticket.impl;
 
 import ar.buildrr.feedback.ticket.TicketService;
 import ar.buildrr.feedback.ticket.dto.CambiarEstadoRequest;
+import ar.buildrr.feedback.ticket.dto.ComentarioRequest;
+import ar.buildrr.feedback.ticket.dto.ComentarioResponse;
 import ar.buildrr.feedback.ticket.dto.EditarTicketRequest;
 import ar.buildrr.feedback.ticket.dto.EstadisticasTicketResponse;
 import ar.buildrr.feedback.ticket.dto.HistorialEstadoResponse;
 import ar.buildrr.feedback.ticket.dto.TicketRequest;
 import ar.buildrr.feedback.ticket.dto.TicketResponse;
+import ar.buildrr.feedback.ticket.entity.Comentario;
 import ar.buildrr.feedback.ticket.entity.HistorialEstado;
 import ar.buildrr.feedback.ticket.entity.Producto;
 import ar.buildrr.feedback.ticket.entity.Ticket;
@@ -22,6 +25,7 @@ import ar.buildrr.feedback.ticket.exception.TicketInvalidoException;
 import ar.buildrr.feedback.ticket.exception.TicketNotFoundException;
 import ar.buildrr.feedback.ticket.factory.TicketFactory;
 import ar.buildrr.feedback.ticket.factory.TicketFactoryResolver;
+import ar.buildrr.feedback.ticket.repository.ComentarioRepository;
 import ar.buildrr.feedback.ticket.repository.HistorialEstadoRepository;
 import ar.buildrr.feedback.ticket.repository.TicketRepository;
 import ar.buildrr.feedback.usuarioaplicacion.UsuarioAplicacionService;
@@ -44,6 +48,7 @@ public class TicketServiceImpl implements TicketService {
 
   private final TicketRepository ticketRepository;
   private final HistorialEstadoRepository historialEstadoRepository;
+  private final ComentarioRepository comentarioRepository;
   private final TicketFactoryResolver ticketFactoryResolver;
   private final EstadoTicketResolver estadoTicketResolver;
   private final UsuarioAplicacionService usuarioAplicacionService;
@@ -124,6 +129,49 @@ public class TicketServiceImpl implements TicketService {
             .cambiadoEn(h.getCambiadoEn())
             .build())
         .toList();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<ComentarioResponse> comentarios(Long id, String username) {
+    validarAccesoTicket(buscar(id), username);
+    return comentarioRepository.findByTicketIdOrderByCreadoEnAsc(id).stream()
+        .map(this::toComentarioResponse)
+        .toList();
+  }
+
+  @Override
+  public ComentarioResponse comentar(Long id, ComentarioRequest request, String username) {
+    Ticket ticket = buscar(id);
+    validarAccesoTicket(ticket, username);
+
+    // El editor manda "<p><br></p>" cuando está vacío: @NotBlank no alcanza.
+    String textoPlano = request.getContenido().replaceAll("<[^>]*>", "").replace("&nbsp;", " ").trim();
+    if (textoPlano.isEmpty()) {
+      throw new TicketInvalidoException("El comentario no puede estar vacío");
+    }
+
+    Comentario guardado = comentarioRepository.save(Comentario.builder()
+        .ticketId(ticket.getId())
+        .contenido(request.getContenido())
+        .creadoPor(username)
+        .build());
+    return toComentarioResponse(guardado);
+  }
+
+  private void validarAccesoTicket(Ticket ticket, String username) {
+    if (!usuarioAplicacionService.tieneAcceso(username, ticket.getProducto())) {
+      throw new AccesoDenegadoException("No tenés acceso a " + ticket.getProducto());
+    }
+  }
+
+  private ComentarioResponse toComentarioResponse(Comentario c) {
+    return ComentarioResponse.builder()
+        .id(c.getId())
+        .contenido(c.getContenido())
+        .creadoPor(c.getCreadoPor())
+        .creadoEn(c.getCreadoEn())
+        .build();
   }
 
   @Override
