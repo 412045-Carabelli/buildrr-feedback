@@ -38,7 +38,15 @@ jobs:
           if [[ "${{ github.event.inputs.force_build }}" == "true" ]] || [[ "${{ github.ref_type }}" == "tag" ]]; then
             SERVICES="$ALL"
           else
-            CHANGED=$(git diff --name-only HEAD~1..HEAD || git diff --name-only HEAD)
+            # Contra lo que había en la rama antes del push (event.before), no
+            # HEAD~1: un push con varios commits tiene que mirar todos. Fallback
+            # a HEAD~1 en branch nueva (before = 000…) o si el SHA no está.
+            BEFORE="${{ github.event.before }}"
+            if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              CHANGED=$(git diff --name-only "$BEFORE" HEAD)
+            else
+              CHANGED=$(git diff --name-only HEAD~1..HEAD || git diff --name-only HEAD)
+            fi
             SERVICES='[]'
 
             echo "$CHANGED" | grep -q "^backend/"  && SERVICES=$(echo $SERVICES | jq '. += ["backend"]')  || true
