@@ -70,6 +70,39 @@ cd frontend && npm start
 
 ## Deploy
 
-Mismo patrón que FrezCo: push a `main` publica imágenes en GHCR, el VPS las
-consume vía `docker-compose.ghcr.yml`. Subdominio propio (`soporte.<dominio real
-a definir>`) apuntado al frontend, proxy reverso ya existente en el VPS.
+Mismo patrón que FrezCo. `.github/workflows/publish-ghcr.yml` en cada push a
+`main` (o tag `v*.*.*`):
+
+1. Detecta qué cambió (`backend/`, `frontend/`); si no tocó código, no hace nada.
+2. Corre tests del backend / build del frontend.
+3. Buildea y publica las imágenes en GHCR (`buildrr-feedback-{backend,frontend}`).
+4. Llama a la API de Dokploy (`POST /api/compose.deploy`) para redeployar el
+   compose, que baja las imágenes nuevas (`pull_policy: always`).
+
+Subdominio (`soporte.<dominio real>`) y certificado se asignan en el panel de
+Dokploy, sobre el servicio `frontend` (red `dokploy-network`).
+
+### Setup una sola vez
+
+**En Dokploy**
+
+- Compose apuntando a `docker-compose.ghcr.yml` (o el stack de obras, si los
+  servicios se copiaron ahí — en ese caso el redeploy reinicia todo ese stack).
+- Si las imágenes de GHCR son privadas: *Settings → Registry* con un PAT
+  `read:packages`.
+- Variables del compose (`DB_PASSWORD`, etc. — ver `.env.example`) en la
+  pestaña *Environment*.
+- *Settings → Profile → API/CLI*: generar un API key.
+- El `composeId` sale de la URL del compose en el panel
+  (`.../compose/<composeId>`).
+
+**En GitHub** (*Settings → Environments → `production`* → secrets)
+
+| Secret | Valor |
+|---|---|
+| `DOKPLOY_URL` | URL del panel, ej. `https://dokploy.<dominio>` |
+| `DOKPLOY_API_KEY` | API key generado en Dokploy |
+| `DOKPLOY_COMPOSE_ID` | id del compose |
+
+Redeploy manual sin cambios de código: *Actions → CI/CD → Run workflow* con
+`force_build = true`.

@@ -1,4 +1,4 @@
-name: Publish img to GHCR
+name: CI/CD - GHCR + Dokploy
 
 on:
   push:
@@ -98,9 +98,10 @@ jobs:
 
       - name: Run tests (backend)
         if: matrix.service == 'backend'
+        shell: bash
         run: |
           cd backend
-          mvn -B test 2>&1 | tail -50
+          mvn -B test
 
       - name: Node setup (frontend only)
         if: matrix.service == 'frontend'
@@ -152,15 +153,52 @@ jobs:
             ${{ env.REGISTRY }}/${{ steps.owner.outputs.owner }}/buildrr-feedback-${{ matrix.service }}:${{ needs.detect-changes.outputs.tag }}
             ${{ needs.detect-changes.outputs.tag != 'latest' && format('{0}/{1}/buildrr-feedback-{2}:latest', env.REGISTRY, steps.owner.outputs.owner, matrix.service) || '' }}
 
+  # Redeploy en Dokploy una vez que las imágenes nuevas están en GHCR. El
+  # compose de Dokploy usa pull_policy: always, así que el redeploy baja :latest.
+  # Solo corre si se publicó algo (cambios en backend/ o frontend/, tag o
+  # force_build) — cambios de docs/.github no redeployan.
+  deploy:
+    needs: build-and-push
+    if: ${{ needs.build-and-push.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: dokploy-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Trigger Dokploy deploy
+        shell: bash
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+        run: |
+          if [[ -z "$DOKPLOY_URL" || -z "$DOKPLOY_API_KEY" || -z "$DOKPLOY_COMPOSE_ID" ]]; then
+            echo "::error::Faltan secrets DOKPLOY_URL / DOKPLOY_API_KEY / DOKPLOY_COMPOSE_ID"
+            exit 1
+          fi
+
+          BODY=$(jq -n --arg id "$DOKPLOY_COMPOSE_ID" '{composeId: $id}')
+          curl -sS --fail-with-body --max-time 60 \
+            -X POST "${DOKPLOY_URL%/}/api/compose.deploy" \
+            -H "x-api-key: ${DOKPLOY_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d "$BODY"
+          echo
+          echo "✅ Deploy encolado en Dokploy (seguir el log en el panel)"
+
   publish-status:
     if: always()
-    needs: build-and-push
+    needs: [build-and-push, deploy]
     runs-on: ubuntu-latest
     steps:
       - name: Publish summary
         run: |
-          if [[ "${{ needs.build-and-push.result }}" == "success" ]]; then
-            echo "✅ All containers published to GHCR"
+          if [[ "${{ needs.deploy.result }}" == "failure" ]]; then
+            echo "❌ Imágenes publicadas pero falló el deploy en Dokploy"
+            exit 1
+          elif [[ "${{ needs.build-and-push.result }}" == "success" ]]; then
+            echo "✅ All containers published to GHCR and deploy triggered"
           elif [[ "${{ needs.build-and-push.result }}" == "failure" ]]; then
             echo "❌ Some services failed (check above)"
             exit 1
