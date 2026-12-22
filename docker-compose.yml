@@ -49,6 +49,7 @@ services:
       # Adjuntos van al documentos-service compartido de SGO, no a un bucket
       # propio — mismo network (sgo_backend), nombre de servicio de su compose.
       - DOCUMENTOS_SERVICE_URL=${DOCUMENTOS_SERVICE_URL:-http://documentos-service:8087/api/documentos}
+      - FLUJO_GITHUB_TOKEN=${FLUJO_GITHUB_TOKEN:-}
       - JAVA_OPTS=-Xms64m -Xmx256m -XX:+UseG1GC -XX:MaxGCPauseMillis=200
     depends_on:
       crear-base:
