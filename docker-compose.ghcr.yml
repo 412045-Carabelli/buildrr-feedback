@@ -58,6 +58,7 @@ services:
       - DB_USER=${DB_USER:-sa}
       - DB_PASSWORD=${DB_PASSWORD}
       - DOCUMENTOS_SERVICE_URL=${DOCUMENTOS_SERVICE_URL:-http://documentos-service:8087/api/documentos}
+      - FLUJO_GITHUB_TOKEN=${FLUJO_GITHUB_TOKEN:-}
       - JAVA_OPTS=-Xms64m -Xmx256m -XX:+UseG1GC -XX:MaxGCPauseMillis=200
     depends_on:
       crear-base:
