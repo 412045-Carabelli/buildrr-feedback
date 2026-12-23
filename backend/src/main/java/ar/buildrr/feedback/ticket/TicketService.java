@@ -32,7 +32,7 @@ public interface TicketService {
   List<ComentarioResponse> comentarios(Long id, String username);
 
   /** Cualquiera con acceso al producto del ticket puede comentar (cliente o admin). */
-  ComentarioResponse comentar(Long id, ComentarioRequest request, String username);
+  ComentarioResponse comentar(Long id, ComentarioRequest request, String username, boolean delAgente);
 
   /**
    * @param filtroProducto opcional — la app seleccionada en el navbar. Sin filtro, todas las que el usuario puede ver.
