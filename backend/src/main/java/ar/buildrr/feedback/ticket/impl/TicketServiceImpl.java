@@ -1,6 +1,7 @@
 package ar.buildrr.feedback.ticket.impl;
 
 import ar.buildrr.feedback.ticket.TicketCreado;
+import ar.buildrr.feedback.ticket.TicketComentado;
 import ar.buildrr.feedback.ticket.TicketDevuelto;
 import ar.buildrr.feedback.ticket.TicketService;
 import ar.buildrr.feedback.ticket.dto.CambiarEstadoRequest;
@@ -148,7 +149,7 @@ public class TicketServiceImpl implements TicketService {
   }
 
   @Override
-  public ComentarioResponse comentar(Long id, ComentarioRequest request, String username) {
+  public ComentarioResponse comentar(Long id, ComentarioRequest request, String username, boolean delAgente) {
     Ticket ticket = buscar(id);
     validarAccesoTicket(ticket, username);
 
@@ -163,6 +164,12 @@ public class TicketServiceImpl implements TicketService {
         .contenido(request.getContenido())
         .creadoPor(username)
         .build());
+
+    // Solo respuestas de una persona administradora: el texto llega a los agentes y gasta el plan.
+    if (!delAgente && "EN_PROGRESO".equals(ticket.getEstado())
+        && usuarioAplicacionService.esAdmin(username, ticket.getProducto())) {
+      eventos.publishEvent(new TicketComentado(ticket.getId(), ticket.getProducto(), request.getContenido()));
+    }
     return toComentarioResponse(guardado);
   }
 

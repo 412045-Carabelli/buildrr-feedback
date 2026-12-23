@@ -96,7 +96,8 @@ public class TicketController {
   public ResponseEntity<ComentarioResponse> comentar(
       @PathVariable Long id,
       @Valid @RequestBody ComentarioRequest request,
-      @AuthenticationPrincipal AuthenticatedUser usuario) {
-    return ResponseEntity.ok(service.comentar(id, request, usuario.username()));
+      @AuthenticationPrincipal AuthenticatedUser usuario,
+      @RequestHeader(value = "X-Flujo-Agente", required = false) String agente) {
+    return ResponseEntity.ok(service.comentar(id, request, usuario.username(), agente != null));
   }
 }
