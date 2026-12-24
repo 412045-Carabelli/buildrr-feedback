@@ -4,6 +4,7 @@
   tracker.py leer                 -> deja ticket, plan y rechazo en $GITHUB_ENV
   tracker.py reportar ETAPA [archivo_de_comentario]
                                   -> informa la etapa, los tokens y publica el comentario
+  tracker.py terminar TRABAJO     -> libera el lugar en la cola
 
 Usa TICKET, INTENTO, FEEDBACK_API_URL, FEEDBACK_EMAIL y FEEDBACK_PASSWORD.
 Los reportes toman además PR_URL, RAMA y MERGE_DEVELOP si están.
@@ -49,6 +50,8 @@ def conversacion(comentarios: list[dict]) -> tuple[str, int]:
     """Preguntas de los agentes y lo que contestaron las personas, y cuántas veces preguntaron."""
     partes, rondas, preguntado = [], 0, False
     for c in comentarios:
+        if not c.get("interno"):  # solo lo de los agentes y las respuestas para ellos
+            continue
         texto = texto_plano(c["contenido"])
         if texto.startswith("Necesito estos datos para seguir:"):
             partes.append("AGENTE: " + texto)
@@ -119,6 +122,8 @@ def main() -> None:
     ticket_id = str(int(os.environ["TICKET"]))
     if sys.argv[1] == "leer":
         leer(ticket_id, entrar())
+    elif sys.argv[1] == "terminar":
+        pedir(f"/api/tickets/{ticket_id}/flujo/trabajos/{int(sys.argv[2])}", token=entrar(), metodo="DELETE")
     else:
         reportar(ticket_id, entrar(), *sys.argv[2:4])
 

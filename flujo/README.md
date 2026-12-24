@@ -11,6 +11,12 @@ Corren en GitHub Actions de este repo y modifican el código de `sistema-gestion
 | Rechazar y rehacer | Con el motivo, se descarta lo anterior y se vuelve a hacer |
 | Lo hago yo | Se descarta lo pendiente y los agentes no tocan más el ticket |
 
+Los tickets entran en una **cola** en el orden en que decidís: corre un análisis o desarrollo a la vez.
+Aprobar y descartar van por otro carril, así no esperan a que termine un desarrollo.
+
+Los comentarios de los agentes y tus respuestas son **internos**: el cliente no los ve. El panel y las marcas
+Analizado / Desarrollado / Entregado de la lista también son solo para admin.
+
 El deploy a producción sigue siendo manual en Dokploy.
 
 ## Activación (una vez)

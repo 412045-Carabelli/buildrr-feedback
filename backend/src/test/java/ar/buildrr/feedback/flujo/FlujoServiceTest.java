@@ -8,6 +8,7 @@ import ar.buildrr.feedback.ticket.entity.Producto;
 import ar.buildrr.feedback.ticket.exception.AccesoDenegadoException;
 import ar.buildrr.feedback.ticket.exception.TicketInvalidoException;
 import ar.buildrr.feedback.usuarioaplicacion.UsuarioAplicacionService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +29,8 @@ class FlujoServiceTest {
   @Mock TicketService ticketService;
   @Mock UsuarioAplicacionService usuarios;
   @Mock LanzadorFlujo lanzador;
+  @Mock FlujoTrabajoRepository trabajos;
+  @Mock ApplicationEventPublisher eventos;
   @InjectMocks FlujoService service;
 
   @BeforeEach
@@ -58,10 +61,12 @@ class FlujoServiceTest {
   void aprobarElPlanArrancaElDesarrollo() {
     admin();
     FlujoTicket flujo = guardado(Etapa.PLAN_LISTO);
+    when(lanzador.configurado()).thenReturn(true);
     service.decidir(1L, new AccionRequest(Accion.APROBAR, null), "gino");
     assertEquals(Etapa.DESARROLLANDO, flujo.getEtapa());
     assertEquals(4, flujo.getIntento());
-    verify(lanzador).lanzar(eq("agentes-desarrollo.yml"), anyMap());
+    verify(trabajos).save(argThat(t -> "agentes-desarrollo.yml".equals(t.getWorkflow())
+        && t.getCarril() == Carril.AGENTES && t.getIntento() == 4));
   }
 
   @Test

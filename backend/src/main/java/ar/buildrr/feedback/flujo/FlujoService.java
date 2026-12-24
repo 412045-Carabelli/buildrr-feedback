@@ -1,30 +1,29 @@
 package ar.buildrr.feedback.flujo;
 
 import ar.buildrr.feedback.flujo.dto.AccionRequest;
+import ar.buildrr.feedback.flujo.dto.EstadoFlujoResponse;
 import ar.buildrr.feedback.flujo.dto.FlujoResponse;
 import ar.buildrr.feedback.flujo.dto.ReporteRequest;
-import ar.buildrr.feedback.ticket.TicketComentado;
 import ar.buildrr.feedback.ticket.TicketService;
 import ar.buildrr.feedback.ticket.dto.CambiarEstadoRequest;
+import ar.buildrr.feedback.ticket.dto.ComentarioRequest;
 import ar.buildrr.feedback.ticket.dto.TicketResponse;
 import ar.buildrr.feedback.ticket.entity.Producto;
 import ar.buildrr.feedback.ticket.exception.AccesoDenegadoException;
 import ar.buildrr.feedback.ticket.exception.TicketInvalidoException;
 import ar.buildrr.feedback.usuarioaplicacion.UsuarioAplicacionService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.HtmlUtils;
 
-import java.util.Map;
-import java.util.Objects;
+import java.util.List;
 import java.util.Set;
 
 /**
  * Decide qué hacen los agentes con un ticket según lo que elige un admin y lo que informan las corridas.
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -40,6 +39,8 @@ public class FlujoService {
   private final TicketService ticketService;
   private final UsuarioAplicacionService usuarioAplicacionService;
   private final LanzadorFlujo lanzador;
+  private final FlujoTrabajoRepository trabajos;
+  private final ApplicationEventPublisher eventos;
 
   @Transactional(readOnly = true)
   public FlujoResponse obtener(Long ticketId, String username) {
@@ -58,6 +59,7 @@ public class FlujoService {
       case AGENTES_TESTER -> analizar(flujo, ticket, Modo.AGENTES_TESTER, username);
       case APROBAR -> aprobar(flujo);
       case RECHAZAR -> rechazar(flujo, request.nota());
+      case RESPONDER -> responder(flujo, request.nota(), username);
     }
     return toResponse(repository.save(flujo));
   }
@@ -79,26 +81,31 @@ public class FlujoService {
       if (reporte.mergeDevelop() != null) flujo.setMergeDevelop(reporte.mergeDevelop());
       if (reporte.etapa() == Etapa.APROBADO && "EN_PROGRESO".equals(ticket.getEstado())) {
         ticketService.cambiarEstado(ticketId, new CambiarEstadoRequest("TESTING",
-            "Los agentes lo pasaron a la versión principal; se puede probar cuando se despliegue."), username);
+            "Ya está en la versión principal; se puede probar cuando se despliegue."), username);
       }
     }
     return toResponse(repository.save(flujo));
   }
 
-  /** Una respuesta del admin a las preguntas del analista vuelve a analizar. */
-  @EventListener
-  public void alComentar(TicketComentado comentario) {
-    repository.findById(comentario.id())
-        .filter(f -> f.getEtapa() == Etapa.PREGUNTAS)
-        .ifPresent(flujo -> {
-          try {
-            lanzar(flujo, ANALISIS, Etapa.ANALIZANDO);
-          } catch (TicketInvalidoException e) {
-            // El comentario se guarda igual.
-            log.warn("Flujo: {}", e.getMessage());
-            flujo.setEtapa(Etapa.FALLO);
-          }
-          repository.save(flujo);
+  /** En qué está cada ticket que el usuario administra. */
+  @Transactional(readOnly = true)
+  public List<EstadoFlujoResponse> estados(String username) {
+    if (!usuarioAplicacionService.esAdmin(username, Producto.SGO)) {
+      return List.of();
+    }
+    return repository.findAll().stream()
+        .map(f -> new EstadoFlujoResponse(f.getTicketId(), f.getEtapa()))
+        .toList();
+  }
+
+  /** La corrida terminó (bien o mal): se libera su lugar y arranca la siguiente. */
+  public void terminar(Long ticketId, Long trabajoId, String username) {
+    validarAdmin(ticketId, username);
+    trabajos.findById(trabajoId)
+        .filter(t -> t.getTicketId().equals(ticketId))
+        .ifPresent(t -> {
+          trabajos.delete(t);
+          eventos.publishEvent(new ColaCambio());
         });
   }
 
@@ -128,7 +135,7 @@ public class FlujoService {
       case PLAN_LISTO -> lanzar(flujo, DESARROLLO, Etapa.DESARROLLANDO);
       case REVISAR -> {
         flujo.setIntento(flujo.getIntento() + 1);
-        lanzador.lanzar(CIERRE, entradas(flujo, "aprobar"));
+        encolar(flujo, CIERRE, "aprobar");
         flujo.setEtapa(Etapa.CERRANDO);
       }
       default -> throw new TicketInvalidoException("No hay nada para aprobar");
@@ -148,11 +155,29 @@ public class FlujoService {
     }
   }
 
+  /** La respuesta queda como comentario interno y vuelve a la cola para analizar. */
+  private void responder(FlujoTicket flujo, String texto, String username) {
+    if (flujo.getEtapa() != Etapa.PREGUNTAS) {
+      throw new TicketInvalidoException("No hay preguntas para responder");
+    }
+    if (texto == null || texto.isBlank()) {
+      throw new TicketInvalidoException("Escribí la respuesta");
+    }
+    ticketService.comentar(flujo.getTicketId(),
+        new ComentarioRequest(HtmlUtils.htmlEscape(texto, "UTF-8")), username, true);
+    lanzar(flujo, ANALISIS, Etapa.ANALIZANDO);
+  }
+
   private void aManual(FlujoTicket flujo) {
     if (flujo.getEtapa() == Etapa.CERRANDO) {
       throw new TicketInvalidoException("Se está cerrando, esperá a que termine");
     }
     flujo.setIntento(flujo.getIntento() + 1);
+    // Lo que esperaba turno ya no corre. Los descartes pendientes sí.
+    trabajos.findAllByOrderByIdAsc().stream()
+        .filter(t -> t.getTicketId().equals(flujo.getTicketId()))
+        .filter(t -> t.getCarril() == Carril.AGENTES && t.getLanzadoEn() == null)
+        .forEach(trabajos::delete);
     if (tienePendiente(flujo)) {
       descartar(flujo);
     }
@@ -166,26 +191,48 @@ public class FlujoService {
     }
   }
 
-  private void lanzar(FlujoTicket flujo, String workflow, Etapa etapa) {
-    flujo.setIntento(flujo.getIntento() + 1);
-    lanzador.lanzar(workflow, Map.of("ticket", String.valueOf(flujo.getTicketId()),
-        "intento", String.valueOf(flujo.getIntento())));
-    flujo.setEtapa(etapa);
-  }
-
   /** Quedó un pull request (y quizás algo en develop) que nadie aprobó. */
   private boolean tienePendiente(FlujoTicket flujo) {
     return flujo.getRama() != null && flujo.getEtapa() != Etapa.APROBADO;
   }
 
   private void descartar(FlujoTicket flujo) {
-    lanzador.lanzar(CIERRE, entradas(flujo, "descartar"));
+    encolar(flujo, CIERRE, "descartar");
   }
 
-  private Map<String, String> entradas(FlujoTicket flujo, String accion) {
-    return Map.of("ticket", String.valueOf(flujo.getTicketId()), "intento", String.valueOf(flujo.getIntento()),
-        "accion", accion, "rama", Objects.toString(flujo.getRama(), ""),
-        "merge_develop", Objects.toString(flujo.getMergeDevelop(), ""));
+  private void lanzar(FlujoTicket flujo, String workflow, Etapa etapa) {
+    flujo.setIntento(flujo.getIntento() + 1);
+    encolar(flujo, workflow, null);
+    flujo.setEtapa(etapa);
+  }
+
+  private void encolar(FlujoTicket flujo, String workflow, String accion) {
+    if (!lanzador.configurado()) {
+      throw new TicketInvalidoException("Los agentes están apagados: falta FLUJO_GITHUB_TOKEN");
+    }
+    // Se guarda antes de encolar: el trabajo referencia al mismo ticket y sale después del commit.
+    trabajos.save(FlujoTrabajo.builder()
+        .ticketId(flujo.getTicketId())
+        .carril(CIERRE.equals(workflow) ? Carril.CIERRE : Carril.AGENTES)
+        .workflow(workflow)
+        .intento(flujo.getIntento())
+        .accion(accion)
+        .rama(flujo.getRama())
+        .mergeDevelop(flujo.getMergeDevelop())
+        .build());
+    eventos.publishEvent(new ColaCambio());
+  }
+
+  /** Cuántos trabajos hay antes que el de este ticket; null si no tiene ninguno. */
+  private Integer enEspera(Long ticketId) {
+    List<FlujoTrabajo> cola = trabajos.findAllByOrderByIdAsc();
+    for (int i = cola.size() - 1; i >= 0; i--) {
+      FlujoTrabajo propio = cola.get(i);
+      if (!propio.getTicketId().equals(ticketId)) continue;
+      return propio.getLanzadoEn() != null ? 0
+          : (int) cola.subList(0, i).stream().filter(t -> t.getCarril() == propio.getCarril()).count();
+    }
+    return null;
   }
 
   /** Los agentes solo tocan el código del SGO y solo los maneja un admin. */
@@ -209,6 +256,7 @@ public class FlujoService {
         .prUrl(f.getPrUrl()).rama(f.getRama()).mergeDevelop(f.getMergeDevelop())
         .tokensEntrada(f.getTokensEntrada()).tokensSalida(f.getTokensSalida())
         .actualizadoEn(f.getActualizadoEn())
+        .enEspera(enEspera(f.getTicketId()))
         .build();
   }
 }

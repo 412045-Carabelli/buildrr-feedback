@@ -9,7 +9,7 @@ import { TicketsService } from '../../../../services/tickets/tickets.service';
 const ETAPAS: Record<EtapaFlujo, string> = {
   MANUAL: 'Lo resolvés vos',
   ANALIZANDO: 'Los agentes están analizando',
-  PREGUNTAS: 'El analista dejó preguntas: respondelas en los comentarios',
+  PREGUNTAS: 'El analista dejó preguntas (están en los comentarios)',
   PLAN_LISTO: 'El plan está listo para que lo apruebes',
   DESARROLLANDO: 'Los agentes están desarrollando',
   REVISAR: 'El desarrollo está listo para que lo revises',
@@ -38,6 +38,7 @@ export class FlujoPanelComponent implements OnInit, OnDestroy {
   error = '';
   mostrarRechazo = false;
   nota = '';
+  respuesta = '';
   private temporizador?: ReturnType<typeof setTimeout>;
 
   constructor(private ticketsService: TicketsService) {}
@@ -51,7 +52,9 @@ export class FlujoPanelComponent implements OnInit, OnDestroy {
   }
 
   get titulo(): string {
-    return this.flujo ? ETAPAS[this.flujo.etapa] : 'Todavía no decidiste quién lo resuelve';
+    if (!this.flujo) return 'Todavía no decidiste quién lo resuelve';
+    if (this.enCurso && this.flujo.enEspera) return `En cola: ${this.flujo.enEspera} antes que este`;
+    return ETAPAS[this.flujo.etapa];
   }
 
   get enCurso(): boolean {
@@ -75,6 +78,7 @@ export class FlujoPanelComponent implements OnInit, OnDestroy {
         this.enviando = false;
         this.mostrarRechazo = false;
         this.nota = '';
+        this.respuesta = '';
         this.flujo = flujo;
         this.programar();
         this.cambio.emit();
@@ -101,7 +105,7 @@ export class FlujoPanelComponent implements OnInit, OnDestroy {
   /** Mientras hay una corrida (o preguntas sin responder) se vuelve a consultar. */
   private programar(): void {
     clearTimeout(this.temporizador);
-    if (this.enCurso || this.flujo?.etapa === 'PREGUNTAS') {
+    if (this.enCurso) {
       this.temporizador = setTimeout(() => this.consultar(), CADA_MS);
     }
   }

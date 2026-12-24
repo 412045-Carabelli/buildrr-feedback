@@ -18,4 +18,5 @@ public class ComentarioResponse {
   private String contenido;
   private String creadoPor;
   private Instant creadoEn;
+  private boolean interno;
 }

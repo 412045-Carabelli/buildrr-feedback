@@ -75,6 +75,7 @@ export interface ComentarioResponse {
   contenido: string;
   creadoPor: string;
   creadoEn: string;
+  interno?: boolean;
 }
 
 export interface TicketResponse {
@@ -139,7 +140,7 @@ export interface AdjuntoResponse {
   urlDescarga: string;
 }
 
-export type AccionFlujo = 'MANUAL' | 'AGENTES' | 'AGENTES_TESTER' | 'APROBAR' | 'RECHAZAR';
+export type AccionFlujo = 'MANUAL' | 'AGENTES' | 'AGENTES_TESTER' | 'APROBAR' | 'RECHAZAR' | 'RESPONDER';
 
 export type EtapaFlujo =
   | 'MANUAL' | 'ANALIZANDO' | 'PREGUNTAS' | 'PLAN_LISTO' | 'DESARROLLANDO'
@@ -154,4 +155,6 @@ export interface FlujoResponse {
   tokensEntrada: number;
   tokensSalida: number;
   actualizadoEn?: string;
+  /** Trabajos que hay antes en la cola; 0 = corriendo. */
+  enEspera?: number;
 }

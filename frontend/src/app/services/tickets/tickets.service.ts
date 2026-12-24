@@ -10,6 +10,7 @@ import {
   EditarTicketRequest,
   EstadisticasTicketResponse,
   EstadoTicket,
+  EtapaFlujo,
   FlujoResponse,
   HistorialEstadoResponse,
   Producto,
@@ -76,6 +77,11 @@ export class TicketsService {
   /** Solo admin. Vuelve null si el ticket todavía no se asignó a los agentes. */
   flujo(id: number): Observable<FlujoResponse | null> {
     return this.http.get<FlujoResponse | null>(`${this.apiUrl}/${id}/flujo`);
+  }
+
+  /** Solo devuelve algo a un admin. */
+  estadosFlujo(): Observable<{ ticketId: number; etapa: EtapaFlujo }[]> {
+    return this.http.get<{ ticketId: number; etapa: EtapaFlujo }[]>(`${this.apiUrl}/flujos`);
   }
 
   decidirFlujo(id: number, accion: AccionFlujo, nota?: string): Observable<FlujoResponse> {

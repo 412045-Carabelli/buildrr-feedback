@@ -11,5 +11,5 @@ import java.time.Instant;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record FlujoResponse(Modo modo, Etapa etapa, int intento, String plan, String nota, String prUrl,
                             String rama, String mergeDevelop, long tokensEntrada, long tokensSalida,
-                            Instant actualizadoEn) {
+                            Instant actualizadoEn, Integer enEspera) {
 }

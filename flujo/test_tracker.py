@@ -17,15 +17,17 @@ class VariablesTest(unittest.TestCase):
         self.assertEqual("Falla", v["PRUEBA_ANTERIOR"])
 
     def test_separa_preguntas_y_respuestas(self):
-        comentarios = [{"contenido": "<p>nota previa</p>"},
-                       {"contenido": "<pre>Necesito estos datos para seguir:\n¿Cuál botón?</pre>"},
-                       {"contenido": "<p>El de guardar</p>"},
-                       {"contenido": "<pre>**Complejidad:** simple</pre>"}]
+        comentarios = [{"contenido": "<p>nota previa</p>", "interno": True},
+                       {"contenido": "<pre>Necesito estos datos para seguir:\n¿Cuál botón?</pre>", "interno": True},
+                       {"contenido": "<p>Comentario del cliente</p>", "interno": False},
+                       {"contenido": "<p>El de guardar</p>", "interno": True},
+                       {"contenido": "<pre>**Complejidad:** simple</pre>", "interno": True}]
         texto, rondas = tracker.conversacion(comentarios)
         self.assertEqual(1, rondas)
         self.assertIn("RESPONSABLE: El de guardar", texto)
         self.assertNotIn("Complejidad", texto)
         self.assertNotIn("nota previa", texto)
+        self.assertNotIn("cliente", texto)
 
 
 if __name__ == "__main__":

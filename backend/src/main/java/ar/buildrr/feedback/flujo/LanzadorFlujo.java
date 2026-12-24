@@ -28,6 +28,10 @@ public class LanzadorFlujo {
   @Value("${flujo.github.repo:412045-Carabelli/buildrr-feedback}")
   private String repo;
 
+  public boolean configurado() {
+    return !token.isBlank();
+  }
+
   /**
    * @param flujo nombre del archivo en .github/workflows
    * @param inputs entradas del workflow_dispatch

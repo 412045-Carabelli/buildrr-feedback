@@ -6,6 +6,7 @@ on:
     inputs:
       ticket: { description: Número de ticket, required: true }
       intento: { description: Número de intento, required: true }
+      trabajo: { description: Lugar en la cola del tracker, required: true }
 
 permissions:
   contents: read
@@ -63,3 +64,20 @@ jobs:
           FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
           FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
         run: python3 flujo/tracker.py reportar FALLO
+
+  # Libera el lugar en la cola para que arranque el siguiente.
+  liberar:
+    needs: [analisis]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          TICKET: ${{ inputs.ticket }}
+          INTENTO: ${{ inputs.intento }}
+          FEEDBACK_API_URL: https://buildrr.cloud
+          FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: python3 flujo/tracker.py terminar ${{ inputs.trabajo }}
