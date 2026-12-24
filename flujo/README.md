@@ -35,3 +35,9 @@ El deploy a producción sigue siendo manual en Dokploy.
 y de `POST /api/tickets/oficina/eventos`: las corridas informan consumo, y el agente comercial
 (repo `sistema-gestion-obras`, `deploy/`) informa inicio y fin si tiene `FEEDBACK_API_URL`, `FEEDBACK_EMAIL`
 y `FEEDBACK_PASSWORD`.
+
+## Avisos al teléfono
+
+Cuando un desarrollo queda para revisar, o falla, llega una notificación push a los equipos de los admins.
+Se activa una vez por equipo, con **Activar notificaciones** en `/oficina` (en iPhone, con la app agregada a la
+pantalla de inicio). Las claves VAPID las genera el backend y quedan en la base.

@@ -6,6 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { AccionFlujo, EtapaFlujo, OficinaResponse, OficinaTicket } from '../../core/models/models';
 import { TicketsService } from '../../services/tickets/tickets.service';
+import { AvisosComponent } from './avisos.component';
 import { AGENTES, AgenteId, Escena, crearEscena } from './escena';
 
 const NOMBRES: Record<AgenteId, string> = {
@@ -35,7 +36,7 @@ const CADA_MS = 15_000;
 @Component({
   selector: 'app-oficina',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ButtonModule, DialogModule],
+  imports: [CommonModule, FormsModule, RouterLink, ButtonModule, DialogModule, AvisosComponent],
   templateUrl: './oficina.component.html',
   styleUrls: ['./oficina.component.css']
 })
