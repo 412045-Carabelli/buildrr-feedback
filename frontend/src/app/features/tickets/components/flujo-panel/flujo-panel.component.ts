@@ -30,6 +30,7 @@ const CADA_MS = 15_000;
 })
 export class FlujoPanelComponent implements OnInit, OnDestroy {
   @Input({ required: true }) ticketId!: number;
+  @Input() estadoTicket?: string;
   /** Para que el ticket recargue estado y comentarios. */
   @Output() cambio = new EventEmitter<void>();
 
@@ -61,13 +62,14 @@ export class FlujoPanelComponent implements OnInit, OnDestroy {
     return !!this.flujo && EN_CURSO.includes(this.flujo.etapa);
   }
 
-  /** Se puede (re)asignar a los agentes cuando no hay nada en curso ni pendiente de revisar. */
+  /** Un envío por vez: de cero solo lo que está en manual o lo aprobado que volvió de testing. */
   get puedeAsignar(): boolean {
-    return !this.enCurso && this.flujo?.etapa !== 'REVISAR';
+    return !this.flujo || this.flujo.etapa === 'MANUAL'
+      || (this.flujo.etapa === 'APROBADO' && this.estadoTicket === 'EN_PROGRESO');
   }
 
   get puedeDecidir(): boolean {
-    return this.flujo?.etapa === 'PLAN_LISTO' || this.flujo?.etapa === 'REVISAR';
+    return ['PLAN_LISTO', 'REVISAR', 'FALLO'].includes(this.flujo?.etapa ?? '');
   }
 
   decidir(accion: AccionFlujo, nota?: string): void {
