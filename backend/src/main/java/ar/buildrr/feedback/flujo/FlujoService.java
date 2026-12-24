@@ -72,10 +72,8 @@ public class FlujoService {
     if (reporte.intento() == flujo.getIntento() && flujo.getEtapa() != Etapa.MANUAL) {
       Etapa anterior = flujo.getEtapa();
       flujo.setEtapa(reporte.etapa());
-      boolean listo = reporte.etapa() == Etapa.REVISAR && anterior != Etapa.REVISAR;
-      boolean fallado = reporte.etapa() == Etapa.FALLO && anterior == Etapa.DESARROLLANDO;
-      if (listo || fallado) {
-        eventos.publishEvent(new DesarrolloTerminado(ticketId, ticket.getTitulo(), fallado));
+      if (anterior != reporte.etapa()) {
+        eventos.publishEvent(new FlujoAvanzo(ticketId, ticket.getTitulo(), anterior, reporte.etapa()));
       }
       if (reporte.plan() != null) flujo.setPlan(reporte.plan());
       if (reporte.prUrl() != null) flujo.setPrUrl(reporte.prUrl());

@@ -38,6 +38,7 @@ y `FEEDBACK_PASSWORD`.
 
 ## Avisos al teléfono
 
-Cuando un desarrollo queda para revisar, o falla, llega una notificación push a los equipos de los admins.
+Llega una notificación push a los equipos de los admins cuando hay un plan o preguntas, cuando un desarrollo
+queda para revisar, cuando se mergea a `main` (o no se puede) y cuando falla el análisis o el desarrollo.
 Se activa una vez por equipo, con **Activar notificaciones** en `/oficina` (en iPhone, con la app agregada a la
 pantalla de inicio). Las claves VAPID las genera el backend y quedan en la base.

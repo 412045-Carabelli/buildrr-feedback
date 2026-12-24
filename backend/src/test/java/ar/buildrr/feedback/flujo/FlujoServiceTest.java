@@ -118,10 +118,10 @@ class FlujoServiceTest {
   }
 
   @Test
-  void alTerminarUnDesarrolloPublicaElAviso() {
+  void alCambiarDeEtapaPublicaElAvance() {
     admin();
     guardado(Etapa.DESARROLLANDO);
     service.reportar(1L, new ReporteRequest(3, Etapa.REVISAR, null, null, null, null, 0, 0), "gino");
-    verify(eventos).publishEvent(new DesarrolloTerminado(1L, null, false));
+    verify(eventos).publishEvent(new FlujoAvanzo(1L, null, Etapa.DESARROLLANDO, Etapa.REVISAR));
   }
 }
