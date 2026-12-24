@@ -21,6 +21,7 @@ const ITEMS_CLIENTE: ItemMenu[] = [
 
 const ITEMS_ADMIN: ItemMenu[] = [
   { label: 'Dashboard', path: '/dashboard', icon: 'pi-chart-bar', activoEn: ['/dashboard'] },
+  { label: 'Oficina', path: '/oficina', icon: 'pi-building', activoEn: ['/oficina'] },
   ...ITEMS_CLIENTE,
   { label: 'Usuarios', path: '/admin/usuarios', icon: 'pi-users', activoEn: ['/admin/usuarios'] }
 ];

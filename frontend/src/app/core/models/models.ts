@@ -158,3 +158,21 @@ export interface FlujoResponse {
   /** Trabajos que hay antes en la cola; 0 = corriendo. */
   enEspera?: number;
 }
+
+export type ModoFlujo = 'MANUAL' | 'AGENTES' | 'AGENTES_TESTER';
+
+export interface OficinaTicket {
+  id: number;
+  titulo: string;
+  modo?: ModoFlujo;
+  etapa?: EtapaFlujo;
+  /** Trabajos que hay antes en la cola; 0 = corriendo. */
+  enEspera?: number;
+  prUrl?: string;
+}
+
+export interface OficinaResponse {
+  agentes: { id: string; ticketId?: number; tarea?: string }[];
+  tickets: OficinaTicket[];
+  consumo: { dias: { fecha: string; tokens: number }[]; uso5h?: number; uso7d?: number };
+}

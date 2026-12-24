@@ -13,6 +13,7 @@ import {
   EtapaFlujo,
   FlujoResponse,
   HistorialEstadoResponse,
+  OficinaResponse,
   Producto,
   TicketRequest,
   TicketResponse
@@ -82,6 +83,10 @@ export class TicketsService {
   /** Solo devuelve algo a un admin. */
   estadosFlujo(): Observable<{ ticketId: number; etapa: EtapaFlujo }[]> {
     return this.http.get<{ ticketId: number; etapa: EtapaFlujo }[]>(`${this.apiUrl}/flujos`);
+  }
+
+  oficina(): Observable<OficinaResponse> {
+    return this.http.get<OficinaResponse>(`${this.apiUrl}/oficina`);
   }
 
   decidirFlujo(id: number, accion: AccionFlujo, nota?: string): Observable<FlujoResponse> {

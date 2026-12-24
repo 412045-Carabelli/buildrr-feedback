@@ -19,6 +19,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent)
   },
   {
+    path: 'oficina',
+    canActivate: [authGuard, adminGuard],
+    loadComponent: () => import('./features/oficina/oficina.component').then((m) => m.OficinaComponent)
+  },
+  {
     path: 'admin/usuarios',
     canActivate: [authGuard, adminGuard],
     loadComponent: () => import('./features/admin/usuarios/usuarios.component').then((m) => m.UsuariosComponent)
