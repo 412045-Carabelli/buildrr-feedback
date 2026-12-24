@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -106,6 +107,10 @@ public class FlujoService {
     if (flujo.getEtapa() == Etapa.REVISAR) {
       throw new TicketInvalidoException("Primero aprobá, rechazá o pasá a manual el desarrollo pendiente");
     }
+    // Si quedó un desarrollo sin aprobar de antes (por ejemplo tras un fallo), se descarta.
+    if (tienePendiente(flujo)) {
+      descartar(flujo);
+    }
     flujo.setModo(modo);
     flujo.setPlan(null);
     flujo.setNota(null);
@@ -121,7 +126,11 @@ public class FlujoService {
   private void aprobar(FlujoTicket flujo) {
     switch (flujo.getEtapa()) {
       case PLAN_LISTO -> lanzar(flujo, DESARROLLO, Etapa.DESARROLLANDO);
-      case REVISAR -> cerrar(flujo, "aprobar", Etapa.CERRANDO);
+      case REVISAR -> {
+        flujo.setIntento(flujo.getIntento() + 1);
+        lanzador.lanzar(CIERRE, entradas(flujo, "aprobar"));
+        flujo.setEtapa(Etapa.CERRANDO);
+      }
       default -> throw new TicketInvalidoException("No hay nada para aprobar");
     }
   }
@@ -143,12 +152,9 @@ public class FlujoService {
     if (flujo.getEtapa() == Etapa.CERRANDO) {
       throw new TicketInvalidoException("Se está cerrando, esperá a que termine");
     }
-    // Si quedó un pull request o algo en develop, hay que descartarlo.
-    if (flujo.getPrUrl() != null && flujo.getEtapa() != Etapa.APROBADO) {
-      flujo.setIntento(flujo.getIntento() + 1);
-      lanzador.lanzar(CIERRE, entradas(flujo, "descartar"));
-    } else {
-      flujo.setIntento(flujo.getIntento() + 1);
+    flujo.setIntento(flujo.getIntento() + 1);
+    if (tienePendiente(flujo)) {
+      descartar(flujo);
     }
     flujo.setModo(Modo.MANUAL);
     flujo.setEtapa(Etapa.MANUAL);
@@ -167,15 +173,19 @@ public class FlujoService {
     flujo.setEtapa(etapa);
   }
 
-  private void cerrar(FlujoTicket flujo, String accion, Etapa etapa) {
-    flujo.setIntento(flujo.getIntento() + 1);
-    lanzador.lanzar(CIERRE, entradas(flujo, accion));
-    flujo.setEtapa(etapa);
+  /** Quedó un pull request (y quizás algo en develop) que nadie aprobó. */
+  private boolean tienePendiente(FlujoTicket flujo) {
+    return flujo.getRama() != null && flujo.getEtapa() != Etapa.APROBADO;
+  }
+
+  private void descartar(FlujoTicket flujo) {
+    lanzador.lanzar(CIERRE, entradas(flujo, "descartar"));
   }
 
   private Map<String, String> entradas(FlujoTicket flujo, String accion) {
     return Map.of("ticket", String.valueOf(flujo.getTicketId()), "intento", String.valueOf(flujo.getIntento()),
-        "accion", accion);
+        "accion", accion, "rama", Objects.toString(flujo.getRama(), ""),
+        "merge_develop", Objects.toString(flujo.getMergeDevelop(), ""));
   }
 
   /** Los agentes solo tocan el código del SGO y solo los maneja un admin. */

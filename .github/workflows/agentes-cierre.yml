@@ -1,0 +1,57 @@
+name: Agentes - cierre
+
+# Aprobar: el pull request pasa a main. Descartar: se cierra y se saca de develop.
+on:
+  workflow_dispatch:
+    inputs:
+      ticket: { description: Número de ticket, required: true }
+      intento: { description: Número de intento, required: true }
+      accion: { description: aprobar o descartar, required: true }
+      rama: { description: Rama del pull request, default: '' }
+      merge_develop: { description: Merge hecho en develop, default: '' }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sgo-ramas
+
+jobs:
+  cierre:
+    runs-on: ubuntu-latest
+    env:
+      TICKET: ${{ inputs.ticket }}
+      INTENTO: ${{ inputs.intento }}
+      RAMA: ${{ inputs.rama }}
+      MERGE_DEVELOP: ${{ inputs.merge_develop }}
+      GH_TOKEN: ${{ secrets.SGO_TOKEN }}
+      FEEDBACK_API_URL: https://buildrr.cloud
+      FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
+      FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: 412045-Carabelli/sistema-gestion-obras
+          token: ${{ secrets.SGO_TOKEN }}
+          path: sgo
+          fetch-depth: 0
+      - name: Descartar
+        if: inputs.accion == 'descartar'
+        working-directory: sgo
+        run: bash ../flujo/descartar.sh
+      - name: Pasar a main y publicar
+        if: inputs.accion == 'aprobar'
+        working-directory: sgo
+        run: |
+          gh pr merge "$RAMA" --squash --delete-branch
+          gh workflow run publish-ghcr.yml --ref main
+          python3 ../flujo/tracker.py reportar APROBADO
+      - name: No se pudo pasar a main
+        if: failure() && inputs.accion == 'aprobar'
+        run: |
+          mkdir -p /tmp/flujo
+          echo "No se pudo mergear a main (conflicto o borrador en rojo). Revisá el pull request." > /tmp/flujo/error.md
+          python3 flujo/tracker.py reportar REVISAR /tmp/flujo/error.md
