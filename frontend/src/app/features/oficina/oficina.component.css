@@ -1,0 +1,72 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.escena {
+  position: relative;
+  flex: 1;
+  min-height: 60vw;
+  overflow: hidden;
+  background: #3d2660;
+}
+
+@media (min-width: 1280px) {
+  .escena {
+    min-height: 0;
+  }
+}
+
+.etiqueta {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(46, 29, 76, 0.72);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.etiqueta.activa {
+  background: #c6e53f;
+  color: #2a1a45;
+}
+
+.titulo {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6b7280;
+  margin-bottom: 0.5rem;
+}
+
+.barra {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: #8a4fd0;
+}
+
+/* Analista y experto comparten mesa: se escalonan para que no se tapen. */
+.etiqueta[data-agente='experto'] {
+  margin-top: -22px;
+}
+
+@media (max-width: 639px) {
+  .etiqueta {
+    font-size: 9px;
+    padding: 1px 5px;
+  }
+
+  .etiqueta span {
+    display: none;
+  }
+}

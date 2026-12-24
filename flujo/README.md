@@ -28,3 +28,10 @@ El deploy a producción sigue siendo manual en Dokploy.
    - `FEEDBACK_EMAIL`, `FEEDBACK_PASSWORD` (usuario admin de SGO en el tracker)
    - Para el tester: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`, `SGO_DEV_EMAIL`, `SGO_DEV_PASSWORD`
 3. Desplegar el sistema de tickets (la migración V7 corre sola).
+
+## La oficina
+
+`/oficina` (solo admin) muestra quién trabaja, los tickets abiertos y los tokens por día. Sale de la cola
+y de `POST /api/tickets/oficina/eventos`: las corridas informan consumo, y el agente comercial
+(repo `sistema-gestion-obras`, `deploy/`) informa inicio y fin si tiene `FEEDBACK_API_URL`, `FEEDBACK_EMAIL`
+y `FEEDBACK_PASSWORD`.

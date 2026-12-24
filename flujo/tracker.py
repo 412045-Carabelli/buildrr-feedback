@@ -101,6 +101,27 @@ def consumo() -> tuple[int, int]:
     return sum(u["entrada"] for u in usos), sum(u["salida"] for u in usos)
 
 
+def ultimos_limites() -> dict:
+    """El % usado del plan según el último agente que corrió."""
+    archivo = SALIDA / "consumo.jsonl"
+    lineas = archivo.read_text(encoding="utf-8").splitlines() if archivo.exists() else []
+    limites = json.loads(lineas[-1]).get("limites", {}) if lineas else {}
+    return {campo: limites[nombre]["uso"]
+            for campo, nombre in (("uso5h", "five_hour"), ("uso7d", "seven_day")) if nombre in limites}
+
+
+def anotar_consumo(entrada: int, salida: int, token: str) -> None:
+    """Para los totales por día de la oficina."""
+    if not entrada + salida:
+        return
+    try:
+        pedir("/api/tickets/oficina/eventos",
+              {"agente": "flujo", "evento": "consumo", "tokensEntrada": entrada, "tokensSalida": salida,
+               **ultimos_limites()}, token)
+    except Exception as e:  # noqa: BLE001 - es informativo, nunca frena el reporte
+        print(f"oficina: {e}", file=sys.stderr)
+
+
 def reportar(ticket_id: str, token: str, etapa: str, archivo: str = "") -> None:
     ruta = f"/api/tickets/{ticket_id}"
     if archivo and Path(archivo).is_file():
@@ -116,6 +137,7 @@ def reportar(ticket_id: str, token: str, etapa: str, archivo: str = "") -> None:
     if etapa == "PLAN_LISTO" and plan.is_file():
         datos["plan"] = plan.read_text(encoding="utf-8")
     pedir(f"{ruta}/flujo", datos, token, "PUT")
+    anotar_consumo(entrada, salida, token)
 
 
 def main() -> None:
