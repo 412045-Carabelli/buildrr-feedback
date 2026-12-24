@@ -116,4 +116,12 @@ class FlujoServiceTest {
     service.decidir(1L, new AccionRequest(Accion.RECHAZAR, "reintentar"), "gino");
     assertEquals(Etapa.ANALIZANDO, flujo.getEtapa());
   }
+
+  @Test
+  void alTerminarUnDesarrolloPublicaElAviso() {
+    admin();
+    guardado(Etapa.DESARROLLANDO);
+    service.reportar(1L, new ReporteRequest(3, Etapa.REVISAR, null, null, null, null, 0, 0), "gino");
+    verify(eventos).publishEvent(new DesarrolloTerminado(1L, null, false));
+  }
 }
