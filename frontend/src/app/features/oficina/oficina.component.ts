@@ -127,11 +127,12 @@ export class OficinaComponent implements AfterViewInit, OnDestroy {
   }
 
   puedeDecidir(t: OficinaTicket): boolean {
-    return t.etapa === 'PLAN_LISTO' || t.etapa === 'REVISAR';
+    return t.etapa === 'PLAN_LISTO' || t.etapa === 'REVISAR' || t.etapa === 'FALLO';
   }
 
   puedeAsignar(t: OficinaTicket): boolean {
-    return !this.ocupado(t) && !this.puedeDecidir(t) && t.etapa !== 'PREGUNTAS';
+    // Las aprobadas que se listan son las que volvieron de testing.
+    return !t.etapa || t.etapa === 'MANUAL' || t.etapa === 'APROBADO';
   }
 
   decidir(t: OficinaTicket, accion: AccionFlujo, nota?: string): void {

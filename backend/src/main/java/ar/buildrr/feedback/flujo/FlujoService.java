@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
 
 import java.util.List;
-import java.util.Set;
 
 /**
  * Decide qué hacen los agentes con un ticket según lo que elige un admin y lo que informan las corridas.
@@ -32,9 +31,6 @@ public class FlujoService {
   private static final String ANALISIS = "agentes-analisis.yml";
   private static final String DESARROLLO = "agentes-desarrollo.yml";
   private static final String CIERRE = "agentes-cierre.yml";
-  /** Con una corrida en curso solo se puede pasar a manual. */
-  private static final Set<Etapa> OCUPADO = Set.of(Etapa.ANALIZANDO, Etapa.DESARROLLANDO, Etapa.CERRANDO);
-
   private final FlujoTicketRepository repository;
   private final TicketService ticketService;
   private final UsuarioAplicacionService usuarioAplicacionService;
@@ -110,9 +106,11 @@ public class FlujoService {
   }
 
   private void analizar(FlujoTicket flujo, TicketResponse ticket, Modo modo, String username) {
-    exigirLibre(flujo);
-    if (flujo.getEtapa() == Etapa.REVISAR) {
-      throw new TicketInvalidoException("Primero aprobá, rechazá o pasá a manual el desarrollo pendiente");
+    // Un envío por vez: se vuelve a mandar rechazando. Solo se asigna de cero lo que está en manual
+    // o lo aprobado que volvió de testing.
+    boolean volvioDeTesting = flujo.getEtapa() == Etapa.APROBADO && "EN_PROGRESO".equals(ticket.getEstado());
+    if (flujo.getEtapa() != Etapa.MANUAL && !volvioDeTesting) {
+      throw new TicketInvalidoException("Este ticket ya se envió a los agentes: para rehacerlo, rechazalo");
     }
     // Si quedó un desarrollo sin aprobar de antes (por ejemplo tras un fallo), se descarta.
     if (tienePendiente(flujo)) {
@@ -151,6 +149,11 @@ public class FlujoService {
       case PLAN_LISTO -> lanzar(flujo, ANALISIS, Etapa.ANALIZANDO);
       // El desarrollo descarta lo anterior (PR y develop) antes de rehacerlo.
       case REVISAR -> lanzar(flujo, DESARROLLO, Etapa.DESARROLLANDO);
+      // Una corrida que falló se reintenta desde donde quedó.
+      case FALLO -> {
+        if (flujo.getPlan() == null) lanzar(flujo, ANALISIS, Etapa.ANALIZANDO);
+        else lanzar(flujo, DESARROLLO, Etapa.DESARROLLANDO);
+      }
       default -> throw new TicketInvalidoException("No hay nada para rechazar");
     }
   }
@@ -183,12 +186,6 @@ public class FlujoService {
     }
     flujo.setModo(Modo.MANUAL);
     flujo.setEtapa(Etapa.MANUAL);
-  }
-
-  private void exigirLibre(FlujoTicket flujo) {
-    if (OCUPADO.contains(flujo.getEtapa())) {
-      throw new TicketInvalidoException("Los agentes están trabajando en este ticket");
-    }
   }
 
   /** Quedó un pull request (y quizás algo en develop) que nadie aprobó. */

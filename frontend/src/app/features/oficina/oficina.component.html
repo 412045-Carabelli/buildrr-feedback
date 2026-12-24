@@ -59,12 +59,14 @@
             </p>
             <div class="flex flex-wrap gap-2 mt-2">
               @if (puedeDecidir(t)) {
-                <p-button label="Aprobar" icon="pi pi-check" size="small" [loading]="enviando === t.id" (onClick)="decidir(t, 'APROBAR')"></p-button>
+                @if (t.etapa !== 'FALLO') {
+                  <p-button label="Aprobar" icon="pi pi-check" size="small" [loading]="enviando === t.id" [disabled]="enviando !== null" (onClick)="decidir(t, 'APROBAR')"></p-button>
+                }
                 <p-button label="Rechazar" severity="secondary" [outlined]="true" size="small" (onClick)="rechazando = t"></p-button>
               }
               @if (puedeAsignar(t)) {
-                <p-button label="Agentes" icon="pi pi-bolt" size="small" [loading]="enviando === t.id" (onClick)="decidir(t, 'AGENTES')"></p-button>
-                <p-button label="+ tester" size="small" [outlined]="true" (onClick)="decidir(t, 'AGENTES_TESTER')"></p-button>
+                <p-button label="Agentes" icon="pi pi-bolt" size="small" [loading]="enviando === t.id" [disabled]="enviando !== null" (onClick)="decidir(t, 'AGENTES')"></p-button>
+                <p-button label="+ tester" size="small" [outlined]="true" [disabled]="enviando !== null" (onClick)="decidir(t, 'AGENTES_TESTER')"></p-button>
               }
               @if (t.etapa !== 'MANUAL' && t.etapa !== 'CERRANDO') {
                 <p-button label="Lo hago yo" severity="secondary" [text]="true" size="small" (onClick)="decidir(t, 'MANUAL')"></p-button>

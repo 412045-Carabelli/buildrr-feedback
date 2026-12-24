@@ -20,6 +20,7 @@
       @if (puedeDecidir) {
         <p-button
           [label]="flujo?.etapa === 'PLAN_LISTO' ? 'Aprobar plan' : 'Aprobar desarrollo'"
+          [class.hidden]="flujo?.etapa === 'FALLO'"
           icon="pi pi-check" size="small" [loading]="enviando" (onClick)="decidir('APROBAR')"></p-button>
         <p-button label="Rechazar y rehacer" icon="pi pi-replay" severity="secondary" [outlined]="true" size="small"
           [disabled]="enviando" (onClick)="mostrarRechazo = true"></p-button>
