@@ -1,0 +1,59 @@
+<div class="bg-white border border-gray-200 rounded-lg p-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-2">
+        <i class="pi" [ngClass]="enCurso ? 'pi-spin pi-spinner' : 'pi-microchip-ai'"></i>
+        Agentes
+      </h2>
+      <p class="text-gray-700 mt-1">{{ titulo }}</p>
+      @if (flujo && flujo.tokensEntrada + flujo.tokensSalida > 0) {
+        <p class="text-xs text-gray-400 mt-1">
+          Tokens: {{ flujo.tokensEntrada | number }} de entrada · {{ flujo.tokensSalida | number }} de salida
+        </p>
+      }
+      @if (flujo?.prUrl) {
+        <a [href]="flujo?.prUrl" target="_blank" rel="noopener" class="text-sm text-emerald-700 underline">Ver los cambios</a>
+      }
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      @if (puedeDecidir) {
+        <p-button
+          [label]="flujo?.etapa === 'PLAN_LISTO' ? 'Aprobar plan' : 'Aprobar desarrollo'"
+          icon="pi pi-check" size="small" [loading]="enviando" (onClick)="decidir('APROBAR')"></p-button>
+        <p-button label="Rechazar y rehacer" icon="pi pi-replay" severity="secondary" [outlined]="true" size="small"
+          [disabled]="enviando" (onClick)="mostrarRechazo = true"></p-button>
+      }
+      @if (puedeAsignar && !puedeDecidir) {
+        <p-button label="Agentes" icon="pi pi-bolt" size="small" [loading]="enviando" (onClick)="decidir('AGENTES')"></p-button>
+        <p-button label="Agentes + tester" icon="pi pi-verified" size="small" [outlined]="true" [disabled]="enviando"
+          (onClick)="decidir('AGENTES_TESTER')"></p-button>
+      }
+      @if (flujo?.etapa !== 'MANUAL' && flujo?.etapa !== 'CERRANDO' && flujo?.etapa !== 'APROBADO') {
+        <p-button label="Lo hago yo" icon="pi pi-user" severity="secondary" [text]="true" size="small"
+          [disabled]="enviando" (onClick)="decidir('MANUAL')"></p-button>
+      }
+    </div>
+  </div>
+
+  @if (error) {
+    <p class="text-sm text-red-600 mt-3">{{ error }}</p>
+  }
+
+  @if (flujo?.plan && flujo?.etapa !== 'MANUAL') {
+    <details class="mt-4" [open]="flujo?.etapa === 'PLAN_LISTO'">
+      <summary class="text-sm text-gray-600 cursor-pointer">Plan de trabajo</summary>
+      <pre class="text-sm text-gray-700 whitespace-pre-wrap mt-2 max-h-96 overflow-auto">{{ flujo?.plan }}</pre>
+    </details>
+  }
+</div>
+
+<p-dialog header="¿Por qué lo rechazás?" [(visible)]="mostrarRechazo" [modal]="true" [style]="{ width: '40rem' }">
+  <textarea [(ngModel)]="nota" rows="6" maxlength="10000" class="w-full border border-gray-300 rounded-md p-3 text-sm"
+    placeholder="Qué está mal y qué esperabas"></textarea>
+  <div class="flex justify-end gap-2 mt-4">
+    <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="mostrarRechazo = false"></p-button>
+    <p-button label="Rechazar y rehacer" [disabled]="!nota.trim()" [loading]="enviando"
+      (onClick)="decidir('RECHAZAR', nota)"></p-button>
+  </div>
+</p-dialog>

@@ -66,6 +66,10 @@
       </div>
     </div>
 
+    @if (puedeGestionar && ticket.producto === 'SGO' && ticket.estado !== 'ANULADO') {
+      <app-flujo-panel [ticketId]="ticket.id" (cambio)="cargar(ticket.id)"></app-flujo-panel>
+    }
+
     <div class="grid grid-cols-1 lg:grid-cols-10 gap-4 items-stretch min-h-[50vh]">
       <!-- Descripción 60% -->
       <div class="lg:col-span-6 bg-white border border-gray-200 rounded-lg p-6 flex flex-col">

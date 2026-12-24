@@ -138,3 +138,20 @@ export interface AdjuntoResponse {
   subidoEn: string;
   urlDescarga: string;
 }
+
+export type AccionFlujo = 'MANUAL' | 'AGENTES' | 'AGENTES_TESTER' | 'APROBAR' | 'RECHAZAR';
+
+export type EtapaFlujo =
+  | 'MANUAL' | 'ANALIZANDO' | 'PREGUNTAS' | 'PLAN_LISTO' | 'DESARROLLANDO'
+  | 'REVISAR' | 'CERRANDO' | 'APROBADO' | 'FALLO';
+
+export interface FlujoResponse {
+  modo: 'MANUAL' | 'AGENTES' | 'AGENTES_TESTER';
+  etapa: EtapaFlujo;
+  plan?: string;
+  nota?: string;
+  prUrl?: string;
+  tokensEntrada: number;
+  tokensSalida: number;
+  actualizadoEn?: string;
+}

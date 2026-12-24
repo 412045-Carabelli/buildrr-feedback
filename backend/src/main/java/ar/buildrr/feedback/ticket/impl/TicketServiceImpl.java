@@ -1,8 +1,6 @@
 package ar.buildrr.feedback.ticket.impl;
 
-import ar.buildrr.feedback.ticket.TicketCreado;
 import ar.buildrr.feedback.ticket.TicketComentado;
-import ar.buildrr.feedback.ticket.TicketDevuelto;
 import ar.buildrr.feedback.ticket.TicketService;
 import ar.buildrr.feedback.ticket.dto.CambiarEstadoRequest;
 import ar.buildrr.feedback.ticket.dto.ComentarioRequest;
@@ -72,9 +70,6 @@ public class TicketServiceImpl implements TicketService {
         adjuntoService.subir(guardado.getId(), null, archivo, creadoPor);
       }
     }
-
-    eventos.publishEvent(new TicketCreado(guardado.getId(), request.getProducto(), String.valueOf(request.getTipo()),
-        guardado.getTitulo(), guardado.getModulo(), guardado.getDescripcion()));
 
     return toResponse(guardado);
   }
@@ -290,11 +285,6 @@ public class TicketServiceImpl implements TicketService {
         .nota(request.getNota())
         .cambiadoPor(cambiadoPor)
         .build());
-
-    if ("TESTING".equals(estadoAnterior) && "EN_PROGRESO".equals(request.getEstadoNuevo())) {
-      eventos.publishEvent(new TicketDevuelto(id, guardado.getProducto(), String.valueOf(guardado.getTipo()),
-          guardado.getTitulo(), guardado.getModulo(), guardado.getDescripcion(), request.getNota()));
-    }
 
     return toResponse(guardado);
   }

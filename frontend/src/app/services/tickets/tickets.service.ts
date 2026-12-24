@@ -3,12 +3,14 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  AccionFlujo,
   CambiarEstadoRequest,
   ComentarioRequest,
   ComentarioResponse,
   EditarTicketRequest,
   EstadisticasTicketResponse,
   EstadoTicket,
+  FlujoResponse,
   HistorialEstadoResponse,
   Producto,
   TicketRequest,
@@ -69,6 +71,15 @@ export class TicketsService {
 
   comentarios(id: number): Observable<ComentarioResponse[]> {
     return this.http.get<ComentarioResponse[]>(`${this.apiUrl}/${id}/comentarios`);
+  }
+
+  /** Solo admin. Vuelve null si el ticket todavía no se asignó a los agentes. */
+  flujo(id: number): Observable<FlujoResponse | null> {
+    return this.http.get<FlujoResponse | null>(`${this.apiUrl}/${id}/flujo`);
+  }
+
+  decidirFlujo(id: number, accion: AccionFlujo, nota?: string): Observable<FlujoResponse> {
+    return this.http.post<FlujoResponse>(`${this.apiUrl}/${id}/flujo`, { accion, nota });
   }
 
   comentar(id: number, payload: ComentarioRequest): Observable<ComentarioResponse> {

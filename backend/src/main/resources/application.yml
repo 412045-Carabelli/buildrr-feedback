@@ -37,7 +37,7 @@ management:
       exposure:
         include: health
 
-# Flujo de agentes: al crear un ticket de SGO se abre un issue en GitHub. Vacío = apagado.
+# Agentes: se manejan desde el ticket y corren en GitHub Actions de este repo. Vacío = apagado.
 flujo:
   github:
     token: ${FLUJO_GITHUB_TOKEN:}

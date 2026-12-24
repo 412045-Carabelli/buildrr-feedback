@@ -22,6 +22,7 @@ import { NOMBRE_ESTADO } from '../../../../core/constants/estado-labels';
 import { NOMBRE_PRODUCTO } from '../../../../core/constants/producto-labels';
 import { LayoutHeaderComponent } from '../../../../shared/layout-header/layout-header.component';
 import { KpiCardComponent } from '../../../../shared/kpi-card/kpi-card.component';
+import { FlujoPanelComponent } from '../../components/flujo-panel/flujo-panel.component';
 
 interface AccionEstado {
   label: string;
@@ -77,7 +78,8 @@ const ESTADOS_ANULABLES: EstadoTicket[] = ['NUEVO', 'EN_PROGRESO', 'TESTING'];
     EditorModule,
     FormsModule,
     LayoutHeaderComponent,
-    KpiCardComponent
+    KpiCardComponent,
+    FlujoPanelComponent
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './tickets-detail.component.html'
@@ -142,7 +144,7 @@ export class TicketsDetailComponent implements OnInit {
     this.cargar(id);
   }
 
-  private cargar(id: number): void {
+  cargar(id: number): void {
     this.cargando = true;
     this.ticketsService.obtenerPorId(id).subscribe({
       next: (ticket) => {
