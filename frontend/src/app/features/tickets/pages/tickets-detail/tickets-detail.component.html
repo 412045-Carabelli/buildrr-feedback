@@ -67,7 +67,7 @@
     </div>
 
     @if (puedeGestionar && ticket.producto === 'SGO' && ticket.estado !== 'ANULADO') {
-      <app-flujo-panel [ticketId]="ticket.id" (cambio)="cargar(ticket.id)"></app-flujo-panel>
+      <app-flujo-panel [ticketId]="ticket.id" [estadoTicket]="ticket.estado" (cambio)="cargar(ticket.id)"></app-flujo-panel>
     }
 
     <div class="grid grid-cols-1 lg:grid-cols-10 gap-4 items-stretch min-h-[50vh]">

@@ -96,4 +96,24 @@ class FlujoServiceTest {
     assertNull(flujo.getPlan());
     assertEquals(10, flujo.getTokensEntrada());
   }
+
+  @Test
+  void loYaEnviadoNoSeVuelveAEnviarSinRechazarlo() {
+    admin();
+    for (Etapa etapa : new Etapa[] {Etapa.PLAN_LISTO, Etapa.PREGUNTAS, Etapa.REVISAR, Etapa.FALLO}) {
+      guardado(etapa);
+      assertThrows(TicketInvalidoException.class,
+          () -> service.decidir(1L, new AccionRequest(Accion.AGENTES_TESTER, null), "gino"));
+    }
+    verifyNoInteractions(lanzador);
+  }
+
+  @Test
+  void rechazarUnaCorridaFallidaLaReintenta() {
+    admin();
+    FlujoTicket flujo = guardado(Etapa.FALLO);
+    when(lanzador.configurado()).thenReturn(true);
+    service.decidir(1L, new AccionRequest(Accion.RECHAZAR, "reintentar"), "gino");
+    assertEquals(Etapa.ANALIZANDO, flujo.getEtapa());
+  }
 }
