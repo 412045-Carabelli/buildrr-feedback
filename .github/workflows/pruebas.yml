@@ -25,7 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci && npm run build
+      # Igual que el Dockerfile: el lock del repo está desactualizado y `npm ci` falla.
+      - run: npm install --no-audit --no-fund && npm run build
         working-directory: frontend
   agentes:
     runs-on: ubuntu-latest
