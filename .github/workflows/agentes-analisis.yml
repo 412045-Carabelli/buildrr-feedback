@@ -1,0 +1,83 @@
+name: Agentes - análisis
+
+# Lo arranca el sistema de tickets cuando un admin elige "Agentes".
+on:
+  workflow_dispatch:
+    inputs:
+      ticket: { description: Número de ticket, required: true }
+      intento: { description: Número de intento, required: true }
+      trabajo: { description: Lugar en la cola del tracker, required: true }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentes-ticket-${{ inputs.ticket }}
+
+env:
+  TICKET: ${{ inputs.ticket }}
+  INTENTO: ${{ inputs.intento }}
+  FEEDBACK_API_URL: https://buildrr.cloud
+
+jobs:
+  analisis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SGO_DIR: ${{ github.workspace }}/sgo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: 412045-Carabelli/sistema-gestion-obras
+          token: ${{ secrets.SGO_TOKEN }}
+          path: sgo
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Leer el ticket
+        env:
+          FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: python3 flujo/tracker.py leer
+      - name: Analista y experto en obra
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python3 flujo/flujo.py analisis
+      - name: Informar al ticket
+        env:
+          FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: |
+          if [ -s /tmp/flujo/preguntas.md ]; then
+            python3 flujo/tracker.py reportar PREGUNTAS /tmp/flujo/preguntas.md
+          else
+            python3 flujo/tracker.py reportar PLAN_LISTO /tmp/flujo/plan.md
+          fi
+      - name: Avisar el fallo
+        if: failure()
+        env:
+          FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: python3 flujo/tracker.py reportar FALLO
+
+  # Libera el lugar en la cola para que arranque el siguiente.
+  liberar:
+    needs: [analisis]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          TICKET: ${{ inputs.ticket }}
+          INTENTO: ${{ inputs.intento }}
+          FEEDBACK_API_URL: https://buildrr.cloud
+          FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: python3 flujo/tracker.py terminar ${{ inputs.trabajo }}

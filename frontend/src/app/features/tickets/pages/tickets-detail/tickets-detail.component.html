@@ -66,6 +66,10 @@
       </div>
     </div>
 
+    @if (puedeGestionar && ticket.producto === 'SGO' && ticket.estado !== 'ANULADO') {
+      <app-flujo-panel [ticketId]="ticket.id" (cambio)="cargar(ticket.id)"></app-flujo-panel>
+    }
+
     <div class="grid grid-cols-1 lg:grid-cols-10 gap-4 items-stretch min-h-[50vh]">
       <!-- Descripción 60% -->
       <div class="lg:col-span-6 bg-white border border-gray-200 rounded-lg p-6 flex flex-col">
@@ -207,6 +211,9 @@
                 <span class="font-semibold text-gray-600">{{ comentario.creadoPor }}</span>
                 <span>·</span>
                 <span>{{ comentario.creadoEn | date: 'dd/MM/yy HH:mm' }}</span>
+                @if (comentario.interno) {
+                  <p-tag severity="contrast" value="Interno" styleClass="text-xs"></p-tag>
+                }
               </div>
               <!-- Mismo truco que la nota del historial: ql-editor para el formato,
                    padding 0 inline porque quill.snow.css pisa el p-0 de Tailwind. -->

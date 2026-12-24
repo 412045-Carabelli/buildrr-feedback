@@ -27,6 +27,10 @@ public class Comentario {
   @Column(name = "creado_por", nullable = false, length = 100)
   private String creadoPor;
 
+  /** De los agentes o para ellos: solo lo ve un admin. */
+  @Column(nullable = false)
+  private boolean interno;
+
   @Column(name = "creado_en")
   private Instant creadoEn;
 

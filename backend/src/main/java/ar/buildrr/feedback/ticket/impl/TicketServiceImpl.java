@@ -1,8 +1,5 @@
 package ar.buildrr.feedback.ticket.impl;
 
-import ar.buildrr.feedback.ticket.TicketCreado;
-import ar.buildrr.feedback.ticket.TicketComentado;
-import ar.buildrr.feedback.ticket.TicketDevuelto;
 import ar.buildrr.feedback.ticket.TicketService;
 import ar.buildrr.feedback.ticket.dto.CambiarEstadoRequest;
 import ar.buildrr.feedback.ticket.dto.ComentarioRequest;
@@ -35,7 +32,6 @@ import ar.buildrr.feedback.usuarioaplicacion.UsuarioAplicacionService;
 import ar.buildrr.feedback.usuarioaplicacion.dto.AplicacionAccesoResponse;
 import ar.buildrr.feedback.adjunto.AdjuntoService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -57,7 +53,6 @@ public class TicketServiceImpl implements TicketService {
   private final EstadoTicketResolver estadoTicketResolver;
   private final UsuarioAplicacionService usuarioAplicacionService;
   private final AdjuntoService adjuntoService;
-  private final ApplicationEventPublisher eventos;
 
   @Override
   public TicketResponse crearConAdjunto(TicketRequest request, List<MultipartFile> archivos, String creadoPor) {
@@ -72,9 +67,6 @@ public class TicketServiceImpl implements TicketService {
         adjuntoService.subir(guardado.getId(), null, archivo, creadoPor);
       }
     }
-
-    eventos.publishEvent(new TicketCreado(guardado.getId(), request.getProducto(), String.valueOf(request.getTipo()),
-        guardado.getTitulo(), guardado.getModulo(), guardado.getDescripcion()));
 
     return toResponse(guardado);
   }
@@ -142,8 +134,11 @@ public class TicketServiceImpl implements TicketService {
   @Override
   @Transactional(readOnly = true)
   public List<ComentarioResponse> comentarios(Long id, String username) {
-    validarAccesoTicket(buscar(id), username);
+    Ticket ticket = buscar(id);
+    validarAccesoTicket(ticket, username);
+    boolean esAdmin = usuarioAplicacionService.esAdmin(username, ticket.getProducto());
     return comentarioRepository.findByTicketIdOrderByCreadoEnAsc(id).stream()
+        .filter(c -> esAdmin || !c.isInterno())
         .map(this::toComentarioResponse)
         .toList();
   }
@@ -163,13 +158,9 @@ public class TicketServiceImpl implements TicketService {
         .ticketId(ticket.getId())
         .contenido(request.getContenido())
         .creadoPor(username)
+        .interno(delAgente && usuarioAplicacionService.esAdmin(username, ticket.getProducto()))
         .build());
 
-    // Solo respuestas de una persona administradora: el texto llega a los agentes y gasta el plan.
-    if (!delAgente && "EN_PROGRESO".equals(ticket.getEstado())
-        && usuarioAplicacionService.esAdmin(username, ticket.getProducto())) {
-      eventos.publishEvent(new TicketComentado(ticket.getId(), ticket.getProducto(), request.getContenido()));
-    }
     return toComentarioResponse(guardado);
   }
 
@@ -185,6 +176,7 @@ public class TicketServiceImpl implements TicketService {
         .contenido(c.getContenido())
         .creadoPor(c.getCreadoPor())
         .creadoEn(c.getCreadoEn())
+        .interno(c.isInterno())
         .build();
   }
 
@@ -290,11 +282,6 @@ public class TicketServiceImpl implements TicketService {
         .nota(request.getNota())
         .cambiadoPor(cambiadoPor)
         .build());
-
-    if ("TESTING".equals(estadoAnterior) && "EN_PROGRESO".equals(request.getEstadoNuevo())) {
-      eventos.publishEvent(new TicketDevuelto(id, guardado.getProducto(), String.valueOf(guardado.getTipo()),
-          guardado.getTitulo(), guardado.getModulo(), guardado.getDescripcion(), request.getNota()));
-    }
 
     return toResponse(guardado);
   }

@@ -63,7 +63,14 @@
         <td>{{ ticket.tipo === 'BUG' ? 'Bug' : 'Función nueva' }}</td>
         <td>{{ nombreProducto(ticket.producto) }}</td>
         <td>{{ ticket.modulo || '—' }}</td>
-        <td><p-tag [severity]="severityEstado(ticket.estado)" [value]="nombreEstado(ticket.estado)"></p-tag></td>
+        <td>
+          <div class="flex flex-wrap items-center gap-1">
+            <p-tag [severity]="severityEstado(ticket.estado)" [value]="nombreEstado(ticket.estado)"></p-tag>
+            @if (marcaFlujo(ticket.id); as marca) {
+              <p-tag severity="contrast" [value]="marca" styleClass="text-xs"></p-tag>
+            }
+          </div>
+        </td>
         <td>{{ ticket.fecha | date: 'dd/MM/yyyy' }}</td>
       </tr>
     </ng-template>

@@ -1,0 +1,242 @@
+name: Agentes - desarrollo
+
+# Lo arranca el sistema de tickets al aprobar el plan o al rechazar un desarrollo.
+on:
+  workflow_dispatch:
+    inputs:
+      ticket: { description: Número de ticket, required: true }
+      intento: { description: Número de intento, required: true }
+      trabajo: { description: Lugar en la cola del tracker, required: true }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentes-ticket-${{ inputs.ticket }}
+
+env:
+  TICKET: ${{ inputs.ticket }}
+  INTENTO: ${{ inputs.intento }}
+  FEEDBACK_API_URL: https://buildrr.cloud
+  FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
+  SGO_REPO: 412045-Carabelli/sistema-gestion-obras
+
+jobs:
+  # Ejecuta código escrito por agentes: no tiene credenciales de escritura ni las del ticket.
+  desarrollo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SGO_DIR: ${{ github.workspace }}/sgo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SGO_REPO }}
+          token: ${{ secrets.SGO_TOKEN }}
+          path: sgo
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Leer el ticket
+        env:
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: python3 flujo/tracker.py leer
+      - name: Desarrollo, compilación y tests
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python3 flujo/flujo.py desarrollo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultado
+          path: /tmp/flujo
+          if-no-files-found: ignore
+
+  # No ejecuta nada del parche: solo lo aplica y abre el pull request.
+  publicar:
+    needs: desarrollo
+    runs-on: ubuntu-latest
+    concurrency:
+      group: sgo-ramas
+    outputs:
+      probar: ${{ steps.abrir.outputs.probar }}
+      rama: ${{ steps.abrir.outputs.rama }}
+      url: ${{ steps.abrir.outputs.url }}
+    env:
+      GH_TOKEN: ${{ secrets.SGO_TOKEN }}
+      FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SGO_REPO }}
+          token: ${{ secrets.SGO_TOKEN }}
+          path: sgo
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: resultado
+          path: /tmp/flujo
+      - name: Leer el ticket
+        run: python3 flujo/tracker.py leer
+      - name: Descartar el intento anterior
+        working-directory: sgo
+        run: bash ../flujo/descartar.sh
+      - name: Abrir el pull request
+        id: abrir
+        working-directory: sgo
+        run: |
+          [ -s /tmp/flujo/cambios.patch ] || { PR_URL= RAMA= python3 ../flujo/tracker.py reportar FALLO /tmp/flujo/informe.md; exit 0; }
+          git apply --index --exclude='*__pycache__/*' --exclude='*.angular/*' --exclude='backend1.0/*/target/*' --exclude='frontend/dist/*' /tmp/flujo/cambios.patch
+          if git diff --cached --name-only --no-renames | grep -E '^(\.github|\.claude|flujo|deploy|oficina|ambiente-dev)/'; then
+            echo "El cambio toca archivos protegidos (CI, agentes o deploy). No abrí el pull request." > /tmp/flujo/informe.md
+            PR_URL= RAMA= python3 ../flujo/tracker.py reportar FALLO /tmp/flujo/informe.md; exit 0
+          fi
+          RAMA="ticket/$TICKET-$GITHUB_RUN_ID"
+          git checkout -q -b "$RAMA"
+          git -c user.name=flujo-buildr -c user.email=flujo@users.noreply.github.com commit -qm "ticket #$TICKET: cambios de los agentes"
+          git push -q origin "$RAMA"
+          BORRADOR=""; [ -s /tmp/flujo/rojo ] && BORRADOR="--draft"
+          URL=$(gh pr create $BORRADOR --base main --head "$RAMA" --title "Ticket #$TICKET" --body-file /tmp/flujo/informe.md)
+          PROBAR=false
+          if [ "$MODO" = "AGENTES_TESTER" ] && [ ! -s /tmp/flujo/rojo ]; then PROBAR=true; fi
+          ETAPA=REVISAR; [ "$PROBAR" = "true" ] && ETAPA=DESARROLLANDO
+          PR_URL="$URL" RAMA="$RAMA" MERGE_DEVELOP= python3 ../flujo/tracker.py reportar "$ETAPA" /tmp/flujo/informe.md
+          { echo "probar=$PROBAR"; echo "rama=$RAMA"; echo "url=$URL"; } >> "$GITHUB_OUTPUT"
+      - name: Avisar el fallo
+        if: failure()
+        run: python3 flujo/tracker.py reportar FALLO
+
+  # Opcional: lleva la rama a develop, levanta el ambiente de prueba y la usa como un usuario.
+  probar:
+    needs: publicar
+    if: needs.publicar.outputs.probar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: sgo-ambiente
+    env:
+      GH_TOKEN: ${{ secrets.SGO_TOKEN }}
+      SGO_DIR: ${{ github.workspace }}/sgo
+      DEV_URL: https://dev.buildrr.cloud
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SGO_REPO }}
+          token: ${{ secrets.SGO_TOKEN }}
+          path: sgo
+          ref: develop
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install -g @anthropic-ai/claude-code @playwright/mcp@0.0.88
+          npm install --no-save playwright@1.67.0-alpha-2026-12-17
+          npx playwright install --with-deps chromium
+      - name: Leer el ticket
+        env:
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: python3 flujo/tracker.py leer
+      - name: Llevar a develop y publicar las imágenes
+        working-directory: sgo
+        env:
+          RAMA: ${{ needs.publicar.outputs.rama }}
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: |
+          git config user.name flujo-buildr; git config user.email flujo@users.noreply.github.com
+          git merge --no-edit origin/main && git merge --no-ff --no-edit "origin/$RAMA"
+          git push -q origin develop
+          MERGE=$(git rev-parse HEAD)
+          echo "MERGE_DEVELOP=$MERGE" >> "$GITHUB_ENV"
+          MERGE_DEVELOP="$MERGE" python3 ../flujo/tracker.py reportar DESARROLLANDO
+          gh workflow run publish-ghcr.yml --ref develop
+          sleep 20
+          ID=$(gh run list --workflow publish-ghcr.yml --branch develop --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run watch "$ID" --exit-status --interval 20
+          git diff --name-only "origin/main...origin/$RAMA" > /tmp/cambiados
+      - name: Levantar el ambiente
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          printf '%s' "$PLAN" > /tmp/plan.md
+          SERVICIOS=$(python3 -c "import sys;sys.path.insert(0,'flujo');from modulos import calcular;n,a=calcular(open('/tmp/cambiados').read().split(),open('/tmp/plan.md').read());print(','.join(n) or '-', ','.join(a) or '-')")
+          echo "SERVICIOS=$SERVICIOS" >> "$GITHUB_ENV"
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/flujo)
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/flujo "$VPS_USER@$VPS_HOST" "up $SERVICIOS"
+      - name: Probar el ticket
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SGO_DEV_EMAIL: ${{ secrets.SGO_DEV_EMAIL }}
+          SGO_DEV_PASSWORD: ${{ secrets.SGO_DEV_PASSWORD }}
+        run: python3 flujo/flujo.py probar
+      - name: Apagar el ambiente
+        if: always()
+        run: '[ ! -f ~/.ssh/flujo ] || ssh -i ~/.ssh/flujo "$VPS_USER@$VPS_HOST" down'
+      - name: Informar el resultado
+        env:
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+          PR_URL: ${{ needs.publicar.outputs.url }}
+          RAMA: ${{ needs.publicar.outputs.rama }}
+        run: python3 flujo/tracker.py reportar REVISAR /tmp/flujo/prueba.md
+      - name: Avisar que no se pudo probar
+        if: failure()
+        env:
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: |
+          mkdir -p /tmp/flujo
+          echo "No se pudo probar el cambio. El pull request queda para que lo revises." > /tmp/flujo/sin-prueba.md
+          python3 flujo/tracker.py reportar REVISAR /tmp/flujo/sin-prueba.md
+
+  fallo:
+    needs: desarrollo
+    if: failure() && needs.desarrollo.result == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: resultado
+          path: /tmp/flujo
+      - env:
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: python3 flujo/tracker.py reportar FALLO
+
+  # Libera el lugar en la cola para que arranque el siguiente.
+  liberar:
+    needs: [desarrollo, publicar, probar, fallo]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          TICKET: ${{ inputs.ticket }}
+          INTENTO: ${{ inputs.intento }}
+          FEEDBACK_API_URL: https://buildrr.cloud
+          FEEDBACK_EMAIL: ${{ secrets.FEEDBACK_EMAIL }}
+          FEEDBACK_PASSWORD: ${{ secrets.FEEDBACK_PASSWORD }}
+        run: python3 flujo/tracker.py terminar ${{ inputs.trabajo }}

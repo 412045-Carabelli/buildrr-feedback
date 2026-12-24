@@ -14,7 +14,7 @@ import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { TicketsService } from '../../../../services/tickets/tickets.service';
 import { AplicacionSeleccionadaService } from '../../../../services/aplicaciones/aplicacion-seleccionada.service';
-import { EstadoTicket, Producto, TicketResponse } from '../../../../core/models/models';
+import { EstadoTicket, EtapaFlujo, Producto, TicketResponse } from '../../../../core/models/models';
 import { NOMBRE_ESTADO } from '../../../../core/constants/estado-labels';
 import { NOMBRE_PRODUCTO } from '../../../../core/constants/producto-labels';
 import { LayoutHeaderComponent } from '../../../../shared/layout-header/layout-header.component';
@@ -30,6 +30,18 @@ const OPCIONES_ESTADO: { label: string; value: EstadoTicket | null }[] = [
   { label: 'Completado', value: 'COMPLETADO' },
   { label: 'Anulado', value: 'ANULADO' }
 ];
+
+/** Lo que un admin quiere ver de un vistazo sobre los agentes. */
+const MARCA_FLUJO: Partial<Record<EtapaFlujo, string>> = {
+  ANALIZANDO: 'Analizando',
+  PREGUNTAS: 'Con preguntas',
+  PLAN_LISTO: 'Analizado',
+  DESARROLLANDO: 'Desarrollando',
+  REVISAR: 'Desarrollado',
+  CERRANDO: 'Entregando',
+  APROBADO: 'Entregado',
+  FALLO: 'Falló'
+};
 
 @Component({
   selector: 'app-tickets-list',
@@ -52,6 +64,7 @@ const OPCIONES_ESTADO: { label: string; value: EstadoTicket | null }[] = [
 })
 export class TicketsListComponent implements OnInit, OnDestroy {
   tickets: TicketResponse[] = [];
+  private marcas = new Map<number, string>();
   cargando = false;
   opcionesEstado = OPCIONES_ESTADO;
   /** Puede venir del dashboard con varios (ej. pendientes = 3 estados) — el dropdown manual solo permite uno. */
@@ -77,6 +90,13 @@ export class TicketsListComponent implements OnInit, OnDestroy {
     // Se re-suscribe cada vez que cambia la app seleccionada en el navbar —
     // así la lista refleja el filtro sin depender de que la navegación
     // recree el componente.
+    this.ticketsService.estadosFlujo().subscribe((estados) => {
+      this.marcas = new Map(estados.flatMap((e) => {
+        const marca = MARCA_FLUJO[e.etapa];
+        return marca ? [[e.ticketId, marca] as const] : [];
+      }));
+    });
+
     this.cargando = true;
     this.aplicacionSeleccionadaService.seleccionada$
       .pipe(switchMap((producto) => this.ticketsService.listar(producto, this.estadosEfectivos(), this.busqueda)))
@@ -137,6 +157,10 @@ export class TicketsListComponent implements OnInit, OnDestroy {
           this.cargando = false;
         }
       });
+  }
+
+  marcaFlujo(id: number): string | undefined {
+    return this.marcas.get(id);
   }
 
   verTicket(id: number): void {
