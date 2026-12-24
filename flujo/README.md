@@ -17,7 +17,7 @@ Aprobar y descartar van por otro carril, así no esperan a que termine un desarr
 Los comentarios de los agentes y tus respuestas son **internos**: el cliente no los ve. El panel y las marcas
 Analizado / Desarrollado / Entregado de la lista también son solo para admin.
 
-El deploy a producción sigue siendo manual en Dokploy.
+El deploy a producción sale solo al publicar las imágenes de `main` (secret `DOKPLOY_WEBHOOK`).
 
 ## Activación (una vez)
 
