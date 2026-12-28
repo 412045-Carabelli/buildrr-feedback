@@ -4,6 +4,7 @@ import ar.buildrr.feedback.flujo.dto.AccionRequest;
 import ar.buildrr.feedback.flujo.dto.EstadoFlujoResponse;
 import ar.buildrr.feedback.flujo.dto.FlujoResponse;
 import ar.buildrr.feedback.flujo.dto.ReporteRequest;
+import ar.buildrr.feedback.ticket.EstadoCambiado;
 import ar.buildrr.feedback.ticket.TicketService;
 import ar.buildrr.feedback.ticket.dto.CambiarEstadoRequest;
 import ar.buildrr.feedback.ticket.dto.ComentarioRequest;
@@ -14,11 +15,13 @@ import ar.buildrr.feedback.ticket.exception.TicketInvalidoException;
 import ar.buildrr.feedback.usuarioaplicacion.UsuarioAplicacionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Decide qué hacen los agentes con un ticket según lo que elige un admin y lo que informan las corridas.
@@ -100,12 +103,53 @@ public class FlujoService {
 
   /** La corrida terminó (bien o mal): se libera su lugar y arranca la siguiente. */
   public void terminar(Long ticketId, Long trabajoId, String username) {
-    validarAdmin(ticketId, username);
+    // Sin validarAdmin: también hay que liberar el lugar si el ticket se anuló mientras corría.
+    TicketResponse ticket = ticketService.obtenerPorId(ticketId);
+    if (!usuarioAplicacionService.esAdmin(username, ticket.getProducto())) {
+      throw new AccesoDenegadoException("Solo un admin puede manejar los agentes");
+    }
     trabajos.findById(trabajoId)
         .filter(t -> t.getTicketId().equals(ticketId))
         .ifPresent(t -> {
+          cerrarSinReporte(t, ticket);
           trabajos.delete(t);
           eventos.publishEvent(new ColaCambio());
+        });
+  }
+
+  /** Si la corrida no llegó a informar cómo terminó, el ticket no puede quedar "en curso" para siempre. */
+  private void cerrarSinReporte(FlujoTrabajo trabajo, TicketResponse ticket) {
+    repository.findById(trabajo.getTicketId())
+        .filter(f -> f.getIntento() == trabajo.getIntento())
+        .ifPresent(f -> {
+          Etapa anterior = f.getEtapa();
+          Etapa nueva = switch (anterior) {
+            case ANALIZANDO, DESARROLLANDO -> Etapa.FALLO;
+            // No se sabe si llegó a mergear: queda para revisarlo y volver a aprobar.
+            case CERRANDO -> Etapa.REVISAR;
+            default -> anterior;
+          };
+          if (nueva != anterior) {
+            f.setEtapa(nueva);
+            repository.save(f);
+            eventos.publishEvent(new FlujoAvanzo(f.getTicketId(), ticket.getTitulo(), anterior, nueva));
+          }
+        });
+  }
+
+  /**
+   * Un ticket que pasó a testing o se cerró ya no espera nada de los agentes. Si hay un pull request sin
+   * aprobar se deja como está, para no descartar trabajo sin que alguien lo decida.
+   */
+  @EventListener
+  public void alCambiarEstado(EstadoCambiado cambio) {
+    if (!Set.of("TESTING", "COMPLETADO", "ANULADO").contains(cambio.estado())) return;
+    repository.findById(cambio.ticketId())
+        .filter(f -> !Set.of(Etapa.MANUAL, Etapa.APROBADO, Etapa.CERRANDO).contains(f.getEtapa()))
+        .filter(f -> f.getRama() == null)
+        .ifPresent(f -> {
+          aManual(f);
+          repository.save(f);
         });
   }
 

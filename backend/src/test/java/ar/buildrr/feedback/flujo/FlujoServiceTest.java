@@ -2,6 +2,7 @@ package ar.buildrr.feedback.flujo;
 
 import ar.buildrr.feedback.flujo.dto.AccionRequest;
 import ar.buildrr.feedback.flujo.dto.ReporteRequest;
+import ar.buildrr.feedback.ticket.EstadoCambiado;
 import ar.buildrr.feedback.ticket.TicketService;
 import ar.buildrr.feedback.ticket.dto.TicketResponse;
 import ar.buildrr.feedback.ticket.entity.Producto;
@@ -35,7 +36,7 @@ class FlujoServiceTest {
 
   @BeforeEach
   void ticketDeSgo() {
-    when(ticketService.obtenerPorId(1L)).thenReturn(TicketResponse.builder()
+    lenient().when(ticketService.obtenerPorId(1L)).thenReturn(TicketResponse.builder()
         .id(1L).producto(Producto.SGO).estado("EN_PROGRESO").build());
   }
 
@@ -123,5 +124,22 @@ class FlujoServiceTest {
     guardado(Etapa.DESARROLLANDO);
     service.reportar(1L, new ReporteRequest(3, Etapa.REVISAR, null, null, null, null, 0, 0), "gino");
     verify(eventos).publishEvent(new FlujoAvanzo(1L, null, Etapa.DESARROLLANDO, Etapa.REVISAR));
+  }
+
+  @Test
+  void unaCorridaQueTerminaSinInformarQuedaFallada() {
+    admin();
+    FlujoTicket flujo = guardado(Etapa.ANALIZANDO);
+    when(trabajos.findById(9L)).thenReturn(Optional.of(
+        FlujoTrabajo.builder().id(9L).ticketId(1L).intento(3).carril(Carril.AGENTES).build()));
+    service.terminar(1L, 9L, "gino");
+    assertEquals(Etapa.FALLO, flujo.getEtapa());
+  }
+
+  @Test
+  void cerrarElTicketLimpiaElEstadoDelAgente() {
+    FlujoTicket flujo = guardado(Etapa.PREGUNTAS);
+    service.alCambiarEstado(new EstadoCambiado(1L, "COMPLETADO"));
+    assertEquals(Etapa.MANUAL, flujo.getEtapa());
   }
 }

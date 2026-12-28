@@ -1,5 +1,6 @@
 package ar.buildrr.feedback.ticket.impl;
 
+import ar.buildrr.feedback.ticket.EstadoCambiado;
 import ar.buildrr.feedback.ticket.TicketService;
 import ar.buildrr.feedback.ticket.dto.CambiarEstadoRequest;
 import ar.buildrr.feedback.ticket.dto.ComentarioRequest;
@@ -32,6 +33,7 @@ import ar.buildrr.feedback.usuarioaplicacion.UsuarioAplicacionService;
 import ar.buildrr.feedback.usuarioaplicacion.dto.AplicacionAccesoResponse;
 import ar.buildrr.feedback.adjunto.AdjuntoService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -53,6 +55,7 @@ public class TicketServiceImpl implements TicketService {
   private final EstadoTicketResolver estadoTicketResolver;
   private final UsuarioAplicacionService usuarioAplicacionService;
   private final AdjuntoService adjuntoService;
+  private final ApplicationEventPublisher eventos;
 
   @Override
   public TicketResponse crearConAdjunto(TicketRequest request, List<MultipartFile> archivos, String creadoPor) {
@@ -282,6 +285,7 @@ public class TicketServiceImpl implements TicketService {
         .nota(request.getNota())
         .cambiadoPor(cambiadoPor)
         .build());
+    eventos.publishEvent(new EstadoCambiado(id, request.getEstadoNuevo()));
 
     return toResponse(guardado);
   }

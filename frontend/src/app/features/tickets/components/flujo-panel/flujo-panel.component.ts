@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -28,7 +28,7 @@ const CADA_MS = 15_000;
   imports: [CommonModule, FormsModule, ButtonModule, DialogModule],
   templateUrl: './flujo-panel.component.html'
 })
-export class FlujoPanelComponent implements OnInit, OnDestroy {
+export class FlujoPanelComponent implements OnInit, OnChanges, OnDestroy {
   @Input({ required: true }) ticketId!: number;
   @Input() estadoTicket?: string;
   /** Para que el ticket recargue estado y comentarios. */
@@ -46,6 +46,13 @@ export class FlujoPanelComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.consultar();
+  }
+
+  /** Al cambiar el estado del ticket, el de los agentes puede haber cambiado con él. */
+  ngOnChanges(cambios: SimpleChanges): void {
+    if (cambios['estadoTicket'] && !cambios['estadoTicket'].firstChange) {
+      this.consultar();
+    }
   }
 
   ngOnDestroy(): void {
