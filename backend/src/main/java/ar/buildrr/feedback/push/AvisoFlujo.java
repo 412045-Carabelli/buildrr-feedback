@@ -35,7 +35,7 @@ class AvisoFlujo {
         default -> null;
       };
       case CERRANDO -> switch (a.etapa()) {
-        case APROBADO -> "Mergeado a main: ya casi se puede desplegar";
+        case APROBADO -> "Mergeado a main";
         case REVISAR -> "No se pudo mergear a main";
         default -> null;
       };

@@ -15,6 +15,8 @@ import os
 import re
 import secrets
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -34,9 +36,24 @@ def pedir(ruta: str, datos: dict | None = None, token: str = "", metodo: str | N
     return json.loads(texto) if texto else None
 
 
+# La conexión desde GitHub a veces falla, y en un despliegue el gateway está caído unos minutos.
+ESPERAS_LOGIN = (15, 30, 60, 60, 120)
+
+
 def entrar() -> str:
-    return pedir("/auth/login", {"email": os.environ["FEEDBACK_EMAIL"],
-                                 "password": os.environ["FEEDBACK_PASSWORD"]})["access_token"]
+    """Insiste: sin sesión no se puede informar nada, y repetir el login no duplica nada."""
+    datos = {"email": os.environ["FEEDBACK_EMAIL"], "password": os.environ["FEEDBACK_PASSWORD"]}
+    for espera in ESPERAS_LOGIN:
+        try:
+            return pedir("/auth/login", datos)["access_token"]
+        except urllib.error.HTTPError as e:
+            if e.code < 500:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            pass
+        print(f"El sistema de tickets no responde; reintento en {espera} s", file=sys.stderr)
+        time.sleep(espera)
+    return pedir("/auth/login", datos)["access_token"]
 
 
 def texto_plano(contenido: str) -> str:

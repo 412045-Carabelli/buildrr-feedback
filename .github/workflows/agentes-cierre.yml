@@ -43,15 +43,43 @@ jobs:
         if: inputs.accion == 'descartar'
         working-directory: sgo
         run: bash ../flujo/descartar.sh
-      - name: Pasar a main y publicar
+      - name: Pasar a main
+        id: merge
         if: inputs.accion == 'aprobar'
         working-directory: sgo
         run: |
-          gh pr merge "$RAMA" --squash --delete-branch
-          gh workflow run publish-ghcr.yml --ref main
-          python3 ../flujo/tracker.py reportar APROBADO
+          NUMERO=$(gh pr view "$RAMA" --json number --jq .number)
+          gh pr merge "$NUMERO" --squash --delete-branch
+          echo "SHA=$(gh pr view "$NUMERO" --json mergeCommit --jq .mergeCommit.oid)" >> "$GITHUB_ENV"
+      # El ticket pasa a Testing recién cuando terminó de publicar (y con eso salió el despliegue).
+      - name: Publicar y esperar
+        if: inputs.accion == 'aprobar'
+        working-directory: sgo
+        run: |
+          # El merge ya está hecho: nada de acá puede cortar el informe.
+          gh workflow run publish-ghcr.yml --ref main || true
+          sleep 30
+          # Se consulta con run view: run watch no funciona con tokens de permisos finos.
+          CORRIDAS=$(gh run list --workflow publish-ghcr.yml --commit "$SHA" --json databaseId --jq '.[].databaseId' || true)
+          FALLIDA=
+          [ -n "$CORRIDAS" ] || FALLIDA=sin-corrida
+          for ID in $CORRIDAS; do
+            RESULTADO=
+            for _ in $(seq 90); do
+              RESULTADO=$(gh run view "$ID" --json status,conclusion --jq 'select(.status == "completed") | .conclusion' || true)
+              [ -z "$RESULTADO" ] || break
+              sleep 20
+            done
+            # "cancelled": la reemplazó una publicación más nueva.
+            case "$RESULTADO" in success|cancelled) ;; *) FALLIDA=$ID ;; esac
+          done
+          mkdir -p /tmp/flujo
+          if [ -n "$FALLIDA" ]; then
+            echo "Se mergeó a main, pero no pude confirmar la publicación: hasta revisarla no está en producción. Revisá: https://github.com/412045-Carabelli/sistema-gestion-obras/actions/workflows/publish-ghcr.yml" > /tmp/flujo/publicacion.md
+          fi
+          python3 ../flujo/tracker.py reportar APROBADO /tmp/flujo/publicacion.md
       - name: No se pudo pasar a main
-        if: failure() && inputs.accion == 'aprobar'
+        if: failure() && steps.merge.outcome == 'failure'
         run: |
           mkdir -p /tmp/flujo
           echo "No se pudo mergear a main (conflicto o borrador en rojo). Revisá el pull request." > /tmp/flujo/error.md
